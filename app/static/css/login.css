@@ -1,0 +1,270 @@
+/* ============================================================
+   RAKSHA SOS — Login Page Styles
+   ============================================================ */
+
+/* ── Particle canvas overlay ─────────────────────────────── */
+#particles-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ── Page wrapper ────────────────────────────────────────── */
+.login-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  padding: 1.5rem;
+  /* Subtle animated radial pulse in the top-right corner */
+  background:
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(220, 38, 38, 0.15) 0%, transparent 70%),
+    #05080f;
+  animation: bg-pulse 8s ease-in-out infinite alternate;
+}
+
+@keyframes bg-pulse {
+  from { background-position: 100% 0%; }
+  to   { background-position: 95%  5%; }
+}
+
+/* ── Glassmorphic card ───────────────────────────────────── */
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background: rgba(10, 14, 26, 0.75);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: 1rem;
+  padding: 2.5rem 2rem;
+  box-shadow:
+    0 0 0 1px rgba(220, 38, 38, 0.1),
+    0 8px 40px rgba(220, 38, 38, 0.15),
+    0 2px 8px rgba(0, 0, 0, 0.6);
+  position: relative;
+  overflow: hidden;
+}
+
+/* subtle inner glow on the card border */
+.login-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, rgba(220,38,38,0.25), transparent 60%) border-box;
+  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: destination-out;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ── Logo ────────────────────────────────────────────────── */
+.login-logo {
+  display: block;
+  margin: 0 auto 0.75rem;
+  filter: drop-shadow(0 0 10px rgba(220, 38, 38, 0.8)) drop-shadow(0 0 20px rgba(220, 38, 38, 0.4));
+  transition: filter 0.3s ease;
+}
+
+.login-logo:hover {
+  filter: drop-shadow(0 0 16px rgba(220, 38, 38, 1)) drop-shadow(0 0 32px rgba(220, 38, 38, 0.6));
+}
+
+/* ── Brand name ──────────────────────────────────────────── */
+.login-brand {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  margin-bottom: 0.25rem;
+}
+
+/* ── Tagline ─────────────────────────────────────────────── */
+.login-tagline {
+  text-align: center;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: #06b6d4;
+  margin-bottom: 2rem;
+  opacity: 0.9;
+}
+
+/* ── Form labels ─────────────────────────────────────────── */
+.login-card label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-bottom: 0.35rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* ── Inputs ──────────────────────────────────────────────── */
+.login-card input[type="text"],
+.login-card input[type="email"],
+.login-card input[type="tel"],
+.login-card input[type="number"],
+.login-card input[type="password"] {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  color: #e2e8f0;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  box-sizing: border-box;
+}
+
+.login-card input:focus {
+  border-color: #06b6d4;
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.2);
+}
+
+.login-card input::placeholder {
+  color: rgba(148, 163, 184, 0.5);
+}
+
+/* ── OTP field (hidden → animated slide-down) ────────────── */
+.otp-field {
+  display: none;
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  transition: max-height 0.4s ease, opacity 0.35s ease, margin 0.3s ease;
+  margin-top: 0;
+}
+
+.otp-field.visible {
+  display: block;
+  max-height: 120px;
+  opacity: 1;
+  margin-top: 1rem;
+  animation: slide-down 0.4s ease forwards;
+}
+
+@keyframes slide-down {
+  from { transform: translateY(-8px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+/* ── Buttons ─────────────────────────────────────────────── */
+.send-otp-btn {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border: none;
+  border-radius: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: #ffffff;
+  letter-spacing: 0.04em;
+  transition: background 0.25s ease, transform 0.15s ease, box-shadow 0.25s ease;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.4);
+}
+
+.send-otp-btn:hover {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  box-shadow: 0 6px 20px rgba(220, 38, 38, 0.55);
+  transform: translateY(-1px);
+}
+
+.send-otp-btn:active {
+  transform: translateY(0);
+}
+
+.send-otp-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.verify-btn {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  border: none;
+  border-radius: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(135deg, #059669, #047857);
+  color: #ffffff;
+  letter-spacing: 0.04em;
+  transition: background 0.25s ease, transform 0.15s ease, box-shadow 0.25s ease;
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.4);
+  margin-top: 0.75rem;
+}
+
+.verify-btn:hover {
+  background: linear-gradient(135deg, #10b981, #059669);
+  box-shadow: 0 6px 20px rgba(5, 150, 105, 0.55);
+  transform: translateY(-1px);
+}
+
+.verify-btn:active {
+  transform: translateY(0);
+}
+
+.verify-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ── Feedback messages ───────────────────────────────────── */
+.login-error {
+  font-size: 0.83rem;
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+  display: none;
+}
+
+.login-error.visible { display: block; }
+
+.login-success {
+  font-size: 0.83rem;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+  display: none;
+}
+
+.login-success.visible { display: block; }
+
+/* ── Divider ─────────────────────────────────────────────── */
+.login-divider {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  margin: 1.5rem 0;
+}
+
+/* ── Mobile responsive ───────────────────────────────────── */
+@media (max-width: 480px) {
+  .login-card {
+    padding: 2rem 1.25rem;
+  }
+
+  .login-brand {
+    font-size: 1.6rem;
+  }
+}
