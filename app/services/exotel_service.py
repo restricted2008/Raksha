@@ -12,10 +12,10 @@ def parse_webhook(data: dict) -> dict | None:
     """
     try:
         phone = (
-            data.get('CallFrom') or
-            data.get('From') or
-            data.get('caller_id') or
-            ''
+            data.get('CallFrom')
+            or data.get('From')
+            or data.get('caller_id')
+            or ''
         ).strip()
 
         if not phone:

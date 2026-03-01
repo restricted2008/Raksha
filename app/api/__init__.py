@@ -1,6 +1,3 @@
-from flask import Blueprint
-
-
 def register_blueprints(app):
     """Register all API blueprints."""
     from .sos import sos_bp

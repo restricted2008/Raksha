@@ -3,7 +3,7 @@ import hashlib
 import logging
 from functools import wraps
 from flask import request, jsonify, current_app
-from flask_jwt_extended import jwt_required, verify_jwt_in_request
+from flask_jwt_extended import jwt_required
 
 logger = logging.getLogger(__name__)
 

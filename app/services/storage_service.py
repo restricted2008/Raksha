@@ -20,7 +20,6 @@ def upload_file(data: bytes, filename: str, content_type: str = 'application/oct
 def _upload_to_s3(data: bytes, filename: str, content_type: str) -> str:
     """Upload to AWS S3."""
     import boto3
-    from botocore.exceptions import ClientError
 
     bucket = current_app.config.get('AWS_S3_BUCKET', '')
     region = current_app.config.get('AWS_REGION', 'ap-south-1')

@@ -1,6 +1,5 @@
 import logging
 import threading
-from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, current_app
 from ..extensions import db, limiter
 from ..models import Incident, User, TriggerType, IncidentStatus

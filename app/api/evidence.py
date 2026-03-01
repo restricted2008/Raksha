@@ -1,7 +1,7 @@
 import logging
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from ..extensions import db, limiter
+from ..extensions import limiter
 from ..models import Evidence, Incident
 from ..services.evidence_service import create_evidence_entry, verify_evidence_integrity
 

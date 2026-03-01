@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 # Thresholds
 VELOCITY_THRESHOLD = 5       # > 5 SOS in 10 minutes
 DAILY_VOLUME_THRESHOLD = 40  # > 40 SOS in 24 hours
-MULTI_LOCATION_THRESHOLD = 3 # > 3 distinct zones in 1 hour
+MULTI_LOCATION_THRESHOLD = 3  # > 3 distinct zones in 1 hour
 
 
 def _get_or_create_flag(phone: str, flag_type: FlagType) -> AbuseFlag:
