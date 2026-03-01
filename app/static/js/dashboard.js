@@ -132,8 +132,7 @@ class RakshaDashboard {
             return `
                 <tr class="incident-row cursor-pointer hover:bg-gray-700 transition-colors duration-150"
                     data-id="${this._escAttr(i.id)}"
-                    data-search="${this._escAttr([i.id, i.source_phone, i.location_zone, i.trigger_type, i.status].join(' ').toLowerCase())}"
-                    onclick="window.location='/incident/${this._escAttr(i.id)}'">
+                    data-search="${this._escAttr([i.id, i.source_phone, i.location_zone, i.trigger_type, i.status].join(' ').toLowerCase())}">
                     <td class="px-4 py-2 font-mono text-xs text-gray-300">${this._escHtml(i.id.substring(0, 8))}</td>
                     <td class="px-4 py-2 text-sm text-gray-400" title="${this._escAttr(i.created_at)}">${timeAgo}</td>
                     <td class="px-4 py-2 text-sm">${this._escHtml(i.source_phone || '—')}</td>
@@ -146,6 +145,14 @@ class RakshaDashboard {
                     </td>
                 </tr>`;
         }).join('');
+
+        // Attach row click via event delegation to avoid inline handlers
+        tbody.addEventListener('click', (e) => {
+            const row = e.target.closest('.incident-row');
+            if (row && row.dataset.id) {
+                window.location.href = `/incident/${encodeURIComponent(row.dataset.id)}`;
+            }
+        }, { once: true });
 
         // Re-apply search filter if active
         const searchInput = document.getElementById('search-input');
@@ -294,8 +301,14 @@ class RakshaDashboard {
 
         const toast = document.createElement('div');
         toast.className = `toast px-4 py-3 rounded shadow-lg text-white text-sm flex items-center gap-2 ${colorMap[type] || colorMap.info} transition-opacity duration-500`;
-        toast.innerHTML = `<span>${this._escHtml(message)}</span>
-            <button class="ml-2 text-white opacity-70 hover:opacity-100" onclick="this.parentElement.remove()">✕</button>`;
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = message;
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'ml-2 text-white opacity-70 hover:opacity-100';
+        closeBtn.textContent = '✕';
+        closeBtn.addEventListener('click', () => toast.remove());
+        toast.appendChild(msgSpan);
+        toast.appendChild(closeBtn);
         container.appendChild(toast);
 
         setTimeout(() => {
@@ -365,9 +378,16 @@ class RakshaDashboard {
         if (visible === 0 && query) {
             if (!noMatch) {
                 const tbody = document.getElementById('incidents-table');
+                const colCount = tbody
+                    ? (tbody.closest('table')?.querySelector('thead tr')?.children.length || 6)
+                    : 6;
                 noMatch = document.createElement('tr');
                 noMatch.id = 'no-match-row';
-                noMatch.innerHTML = `<td colspan="6" class="text-center py-4 text-gray-400">No incidents match "${this._escHtml(query)}"</td>`;
+                const td = document.createElement('td');
+                td.colSpan = colCount;
+                td.className = 'text-center py-4 text-gray-400';
+                td.textContent = `No incidents match "${query}"`;
+                noMatch.appendChild(td);
                 if (tbody) tbody.appendChild(noMatch);
             }
         } else {
