@@ -1,0 +1,22 @@
+from flask import Blueprint
+
+
+def register_blueprints(app):
+    """Register all API blueprints."""
+    from .sos import sos_bp
+    from .users import users_bp
+    from .contacts import contacts_bp
+    from .evidence import evidence_bp
+    from .dashboard import dashboard_bp
+    from .heatmap import heatmap_bp
+    from .ngo import ngo_bp
+    from .health import health_bp
+
+    app.register_blueprint(sos_bp, url_prefix='/api/sos')
+    app.register_blueprint(users_bp, url_prefix='/api/users')
+    app.register_blueprint(contacts_bp, url_prefix='/api/contacts')
+    app.register_blueprint(evidence_bp, url_prefix='/api/evidence')
+    app.register_blueprint(dashboard_bp, url_prefix='/api/dashboard')
+    app.register_blueprint(heatmap_bp, url_prefix='/api/heatmap')
+    app.register_blueprint(ngo_bp, url_prefix='/api/ngo')
+    app.register_blueprint(health_bp)

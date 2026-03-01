@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RAKSHA SOS Alert</title>
+</head>
+<body style="font-family: Arial, sans-serif; background:#f5f5f5; margin:0; padding:20px;">
+<div style="max-width:600px; margin:0 auto; background:white; border-radius:8px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+    <div style="background:#dc3545; padding:24px; text-align:center;">
+        <h1 style="color:white; margin:0; font-size:24px;">&#128691; RAKSHA SOS ALERT</h1>
+        <p style="color:#ffcccc; margin:8px 0 0;">Emergency Notification</p>
+    </div>
+    <div style="padding:24px;">
+        <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:6px; padding:16px; margin-bottom:20px;">
+            <strong>&#9888; URGENT: An SOS has been triggered</strong>
+        </div>
+        <table style="width:100%; border-collapse:collapse;">
+            <tr><td style="padding:8px; font-weight:bold; width:140px;">Incident ID:</td>
+                <td style="padding:8px; font-family:monospace;">{{ incident.id }}</td></tr>
+            <tr style="background:#f8f9fa;"><td style="padding:8px; font-weight:bold;">Time:</td>
+                <td style="padding:8px;">{{ incident.timestamp }}</td></tr>
+            <tr><td style="padding:8px; font-weight:bold;">Location Zone:</td>
+                <td style="padding:8px;">{{ incident.location_zone or "Unknown" }}</td></tr>
+            <tr style="background:#f8f9fa;"><td style="padding:8px; font-weight:bold;">Trigger:</td>
+                <td style="padding:8px;">{{ incident.trigger_type }}</td></tr>
+            <tr><td style="padding:8px; font-weight:bold;">Status:</td>
+                <td style="padding:8px;"><span style="color:#dc3545; font-weight:bold;">{{ incident.status }}</span></td></tr>
+        </table>
+        <div style="margin-top:24px; padding:16px; background:#f8d7da; border-radius:6px;">
+            <p style="margin:0; color:#721c24;">Please take immediate action. Log into the RAKSHA dashboard for full details and evidence.</p>
+        </div>
+    </div>
+    <div style="background:#f8f9fa; padding:16px; text-align:center; font-size:12px; color:#6c757d;">
+        This is an automated alert from RAKSHA Safety Platform. Do not reply to this email.
+    </div>
+</div>
+</body>
+</html>
