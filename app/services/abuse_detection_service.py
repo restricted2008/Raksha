@@ -53,7 +53,7 @@ def check_daily_volume(phone: str) -> bool:
     ).count()
 
     if count > DAILY_VOLUME_THRESHOLD:
-        flag = _get_or_create_flag(phone, FlagType.VELOCITY)
+        flag = _get_or_create_flag(phone, FlagType.PATTERN)
         logger.warning(f"Daily volume abuse flag for {phone}: {count} SOS in 24h (flag #{flag.id})")
         return True
     return False
