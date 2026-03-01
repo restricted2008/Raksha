@@ -3,7 +3,6 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from ..extensions import db, limiter
 from ..models import User
-from ..services.aadhaar_service import verify_otp  # noqa: F401
 from ..utils.validators import validate_phone, validate_aadhaar_format, sanitize_input
 from ..utils.crypto import hash_aadhaar
 

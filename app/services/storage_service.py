@@ -63,7 +63,7 @@ def download_file(url: str) -> bytes:
     # Parse S3 URL
     match = re.match(r'https://(.+?)\.s3\.(.+?)\.amazonaws\.com/(.+)', url)
     if not match:
-        raise ValueError(f"Unrecognised URL format: {url}")
+        raise ValueError(f"Unrecognized URL format: {url}")
 
     bucket, region, key = match.group(1), match.group(2), match.group(3)
     s3 = boto3.client(

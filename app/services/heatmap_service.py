@@ -30,7 +30,7 @@ def generate_heatmap_html(data: list) -> str:
         import folium
         from folium.plugins import HeatMap
 
-        # Centre on India
+        # Center on India
         m = folium.Map(location=[20.5937, 78.9629], zoom_start=5, tiles='CartoDB positron')
 
         if data:
