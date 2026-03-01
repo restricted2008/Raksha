@@ -1,0 +1,312 @@
+{% extends "dashboard/base.html" %}
+{% set active_page = 'evidence' %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+  <!-- Page Header -->
+  <div class="mb-4">
+    <h4 class="fw-bold text-white mb-0">Evidence Verification Chain</h4>
+    <small class="text-muted"><i class="bi bi-shield-check me-1 text-info"></i>Tamper-proof SHA-256 integrity</small>
+  </div>
+
+  <!-- Two-column layout -->
+  <div class="row g-4 mb-4">
+
+    <!-- LEFT: Upload & Hash -->
+    <div class="col-lg-6">
+      <div class="card border-0 h-100" style="background:rgba(20,20,35,0.75); backdrop-filter:blur(10px); border-radius:14px; box-shadow:0 4px 20px rgba(0,0,0,0.35);">
+        <div class="card-body p-4">
+          <h5 class="text-white fw-semibold mb-3"><i class="bi bi-upload me-2 text-info"></i>Upload Evidence</h5>
+
+          <!-- Drop Zone -->
+          <div id="drop-zone"
+               class="rounded d-flex flex-column align-items-center justify-content-center p-4 mb-3"
+               style="border: 2px dashed rgba(0,188,212,0.5); min-height:140px; cursor:pointer; transition: background 0.2s;"
+               role="button" tabindex="0" aria-label="File upload drop zone">
+            <i class="bi bi-cloud-upload fs-2 text-info mb-2"></i>
+            <p class="text-muted mb-1" style="font-size:0.88rem;">Drag files here or click to upload</p>
+            <small class="text-muted" id="drop-filename">No file selected</small>
+          </div>
+          <input type="file" id="file-input" class="d-none" accept="*/*">
+
+          <button class="btn btn-info btn-sm w-100 mb-3" id="hash-btn" disabled>
+            <i class="bi bi-hash me-1"></i>Generate Hash
+          </button>
+
+          <!-- Generated Hash -->
+          <div id="hash-result-wrapper" class="d-none">
+            <label class="form-label text-muted small mb-1">SHA-256 Hash</label>
+            <div class="d-flex align-items-center gap-2">
+              <code id="generated-hash"
+                    class="text-info flex-grow-1 p-2 rounded"
+                    style="font-size:0.72rem; background:rgba(0,188,212,0.08); word-break:break-all; display:block;">
+              </code>
+              <button class="btn btn-sm btn-outline-secondary flex-shrink-0" id="copy-hash-btn" title="Copy hash">
+                <i class="bi bi-clipboard"></i>
+              </button>
+            </div>
+            <small class="text-muted mt-1 d-block"><i class="bi bi-info-circle me-1"></i>Algorithm: SHA-256 (SubtleCrypto API)</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Verify Hash -->
+    <div class="col-lg-6">
+      <div class="card border-0 h-100" style="background:rgba(20,20,35,0.75); backdrop-filter:blur(10px); border-radius:14px; box-shadow:0 4px 20px rgba(0,0,0,0.35);">
+        <div class="card-body p-4">
+          <h5 class="text-white fw-semibold mb-3"><i class="bi bi-patch-check me-2 text-success"></i>Verify Evidence Integrity</h5>
+
+          <label for="verify-hash-input" class="form-label text-muted small">Paste SHA-256 Hash</label>
+          <textarea id="verify-hash-input"
+                    class="form-control bg-dark text-white border-secondary mb-3"
+                    rows="4"
+                    placeholder="e.g. a3f5c2d1e8b9…"
+                    style="font-family: monospace; font-size:0.8rem; resize:vertical;"></textarea>
+
+          <button class="btn btn-success btn-sm w-100 mb-3" id="verify-btn">
+            <i class="bi bi-search me-1"></i>Verify
+          </button>
+
+          <!-- Result -->
+          <div id="verify-result" class="d-none rounded p-3" style="min-height:56px;">
+            <span id="verify-icon" class="me-2 fs-5"></span>
+            <span id="verify-message" class="fw-semibold"></span>
+            <p id="verify-detail" class="mb-0 mt-1 text-muted" style="font-size:0.78rem;"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Evidence Chain Table -->
+  <div class="card border-0" style="background:rgba(20,20,35,0.75); backdrop-filter:blur(10px); border-radius:14px; box-shadow:0 4px 20px rgba(0,0,0,0.35);">
+    <div class="card-body p-4">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h5 class="text-white fw-semibold mb-0"><i class="bi bi-link-45deg me-2 text-warning"></i>Evidence Chain Log</h5>
+        <button class="btn btn-sm btn-outline-warning" id="export-btn">
+          <i class="bi bi-box-arrow-down me-1"></i>Export Evidence Package
+        </button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0" style="font-size:0.82rem;">
+          <thead>
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+              <th class="text-muted fw-normal">#</th>
+              <th class="text-muted fw-normal">Incident ID</th>
+              <th class="text-muted fw-normal">Timestamp</th>
+              <th class="text-muted fw-normal">Hash</th>
+              <th class="text-muted fw-normal">Algorithm</th>
+              <th class="text-muted fw-normal">Status</th>
+            </tr>
+          </thead>
+          <tbody id="evidence-table-body">
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">
+                <span class="spinner-border spinner-border-sm me-2"></span>Loading evidence chain…
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.body.dataset.page = 'evidence';
+
+  /* ── Helpers ─────────────────────────────────────── */
+  function hexString(buffer) {
+    return Array.from(new Uint8Array(buffer)).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+
+  function truncateHash(hash, chars = 20) {
+    return hash.length > chars * 2 ? hash.slice(0, chars) + '…' + hash.slice(-chars) : hash;
+  }
+
+  function escHtml(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ── File input / drag-drop ──────────────────────── */
+  const dropZone   = document.getElementById('drop-zone');
+  const fileInput  = document.getElementById('file-input');
+  const hashBtn    = document.getElementById('hash-btn');
+  const dropLabel  = document.getElementById('drop-filename');
+
+  let selectedFile = null;
+
+  function handleFile(file) {
+    selectedFile = file;
+    dropLabel.textContent = file.name;
+    hashBtn.disabled = false;
+    document.getElementById('hash-result-wrapper').classList.add('d-none');
+  }
+
+  dropZone.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fileInput.click(); });
+
+  dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.style.background = 'rgba(0,188,212,0.08)';
+  });
+  dropZone.addEventListener('dragleave', () => { dropZone.style.background = ''; });
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.style.background = '';
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  /* ── Generate Hash ───────────────────────────────── */
+  hashBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    hashBtn.disabled = true;
+    hashBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Hashing…';
+    try {
+      const buffer = await selectedFile.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', buffer);
+      const hex    = hexString(digest);
+      document.getElementById('generated-hash').textContent = hex;
+      document.getElementById('hash-result-wrapper').classList.remove('d-none');
+    } catch (err) {
+      alert('Failed to compute hash: ' + err.message);
+    } finally {
+      hashBtn.disabled = false;
+      hashBtn.innerHTML = '<i class="bi bi-hash me-1"></i>Generate Hash';
+    }
+  });
+
+  /* ── Copy hash ───────────────────────────────────── */
+  document.getElementById('copy-hash-btn').addEventListener('click', () => {
+    const hash = document.getElementById('generated-hash').textContent.trim();
+    navigator.clipboard.writeText(hash).then(() => {
+      const btn = document.getElementById('copy-hash-btn');
+      btn.innerHTML = '<i class="bi bi-check2"></i>';
+      setTimeout(() => { btn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 1500);
+    });
+  });
+
+  /* ── Verify Hash ─────────────────────────────────── */
+  document.getElementById('verify-btn').addEventListener('click', () => {
+    const hashVal = document.getElementById('verify-hash-input').value.trim();
+    const resultEl   = document.getElementById('verify-result');
+    const iconEl     = document.getElementById('verify-icon');
+    const messageEl  = document.getElementById('verify-message');
+    const detailEl   = document.getElementById('verify-detail');
+
+    if (!hashVal) { alert('Please paste a hash to verify.'); return; }
+
+    resultEl.className = 'rounded p-3';
+    iconEl.textContent    = '⏳';
+    messageEl.textContent = 'Verifying…';
+    detailEl.textContent  = '';
+    resultEl.classList.remove('d-none');
+
+    fetch('/api/evidence/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hash: hashVal })
+    })
+      .then(r => r.json())
+      .then(data => {
+        if (data.valid) {
+          resultEl.style.background = 'rgba(0,200,83,0.12)';
+          resultEl.style.border     = '1px solid rgba(0,200,83,0.35)';
+          iconEl.textContent        = '✅';
+          messageEl.className       = 'fw-semibold text-success';
+          messageEl.textContent     = 'Hash Valid';
+          detailEl.textContent      = data.message || 'Hash matches a record in the evidence chain.';
+        } else {
+          showInvalid(resultEl, iconEl, messageEl, detailEl, data.message);
+        }
+      })
+      .catch(() => showInvalid(resultEl, iconEl, messageEl, detailEl, 'Could not connect to verification service.'));
+  });
+
+  function showInvalid(resultEl, iconEl, messageEl, detailEl, msg) {
+    resultEl.style.background = 'rgba(255,23,68,0.1)';
+    resultEl.style.border     = '1px solid rgba(255,23,68,0.3)';
+    iconEl.textContent        = '❌';
+    messageEl.className       = 'fw-semibold text-danger';
+    messageEl.textContent     = 'Tampered / Not Found';
+    detailEl.textContent      = msg || 'Hash does not match any record in the evidence chain.';
+  }
+
+  /* ── Evidence Chain Table ────────────────────────── */
+  function fetchEvidenceChain() {
+    fetch('/api/evidence/')
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => renderTable(data.records || data))
+      .catch(() => renderTable(getDemoRecords()));
+  }
+
+  function renderTable(records) {
+    const tbody = document.getElementById('evidence-table-body');
+    if (!records.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">No evidence records found.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = records.map((r, i) => {
+      const statusBadge = r.status === 'verified'
+        ? `<span class="badge bg-success">Verified</span>`
+        : `<span class="badge" style="background:rgba(255,193,7,0.25);color:#ffc107;">Pending</span>`;
+      const shortHash = truncateHash(r.hash, 12);
+      return `
+        <tr>
+          <td class="text-muted">${i + 1}</td>
+          <td><code class="text-info">${escHtml(r.incident_id)}</code></td>
+          <td class="text-muted">${escHtml(r.timestamp)}</td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <code title="${escHtml(r.hash)}" style="font-size:0.72rem; color:#aaa;">${escHtml(shortHash)}</code>
+              <button class="btn btn-sm p-0 border-0 copy-row-hash" data-hash="${escHtml(r.hash)}" title="Copy full hash"
+                      style="background:transparent; color:#6c757d; line-height:1;">
+                <i class="bi bi-clipboard" style="font-size:0.8rem;"></i>
+              </button>
+            </div>
+          </td>
+          <td><span class="badge bg-secondary">${escHtml(r.algorithm || 'SHA-256')}</span></td>
+          <td>${statusBadge}</td>
+        </tr>`;
+    }).join('');
+  }
+
+  /* ── Delegated copy handler for evidence table ───── */
+  document.getElementById('evidence-table-body').addEventListener('click', e => {
+    const btn = e.target.closest('.copy-row-hash');
+    if (!btn) return;
+    navigator.clipboard.writeText(btn.dataset.hash).then(() => {
+      btn.innerHTML = '<i class="bi bi-check2" style="font-size:0.8rem;"></i>';
+      setTimeout(() => { btn.innerHTML = '<i class="bi bi-clipboard" style="font-size:0.8rem;"></i>'; }, 1500);
+    });
+  });
+
+  /* ── Export ──────────────────────────────────────── */
+  document.getElementById('export-btn').addEventListener('click', () => {
+    window.open('/api/evidence/export', '_blank');
+  });
+
+  /* ── Demo records ────────────────────────────────── */
+  function getDemoRecords() {
+    return [
+      { incident_id: 'INC-0042', timestamp: '2025-01-15 09:14:22', hash: 'a3f5c2d1e8b9f7a2c4d6e0b1f3a5c7d9e1b3f5a7c9d0e2b4f6a8c0d1e3b5f7a9', algorithm: 'SHA-256', status: 'verified' },
+      { incident_id: 'INC-0041', timestamp: '2025-01-15 08:52:10', hash: '1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c8e0b2d4', algorithm: 'SHA-256', status: 'verified' },
+      { incident_id: 'INC-0040', timestamp: '2025-01-14 22:30:05', hash: 'c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0', algorithm: 'SHA-256', status: 'pending'  }
+    ];
+  }
+
+  /* ── Init ────────────────────────────────────────── */
+  fetchEvidenceChain();
+</script>
+{% endblock %}
