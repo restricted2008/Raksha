@@ -1,0 +1,122 @@
+import logging
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required
+from ..extensions import db
+from ..models import Incident, AbuseFlag, User, IncidentStatus
+from ..utils.helpers import paginate_query
+
+logger = logging.getLogger(__name__)
+
+dashboard_bp = Blueprint('dashboard', __name__)
+
+
+@dashboard_bp.route('/stats', methods=['GET'])
+@jwt_required()
+def get_stats():
+    """Get dashboard statistics."""
+    total = Incident.query.count()
+    active = Incident.query.filter_by(status=IncidentStatus.ACTIVE).count()
+    resolved = Incident.query.filter_by(status=IncidentStatus.RESOLVED).count()
+    false_alarms = Incident.query.filter_by(status=IncidentStatus.FALSE_ALARM).count()
+    total_users = User.query.filter_by(is_active=True).count()
+    pending_flags = AbuseFlag.query.filter_by(is_reviewed=False).count()
+
+    return jsonify({
+        'total_incidents': total,
+        'active_incidents': active,
+        'resolved_incidents': resolved,
+        'false_alarms': false_alarms,
+        'total_users': total_users,
+        'pending_abuse_flags': pending_flags,
+    }), 200
+
+
+@dashboard_bp.route('/incidents', methods=['GET'])
+@jwt_required()
+def list_incidents():
+    """List incidents with filters and pagination."""
+    page = int(request.args.get('page', 1))
+    per_page = int(request.args.get('per_page', 20))
+    status = request.args.get('status')
+
+    query = Incident.query.order_by(Incident.created_at.desc())
+    if status:
+        try:
+            status_enum = IncidentStatus(status)
+            query = query.filter_by(status=status_enum)
+        except ValueError:
+            return jsonify({'error': f'Invalid status: {status}'}), 400
+
+    result = paginate_query(query, page, per_page)
+    return jsonify(result), 200
+
+
+@dashboard_bp.route('/incident/<incident_id>', methods=['GET'])
+@jwt_required()
+def get_incident(incident_id):
+    """Get detailed incident information."""
+    incident = Incident.query.get(incident_id)
+    if not incident:
+        return jsonify({'error': 'Incident not found'}), 404
+
+    data = incident.to_dict()
+    data['evidence'] = [e.to_dict() for e in incident.evidence]
+    data['alert_logs'] = [a.to_dict() for a in incident.alert_logs]
+    if incident.user:
+        data['user'] = incident.user.to_dict()
+
+    return jsonify(data), 200
+
+
+@dashboard_bp.route('/incident/<incident_id>/status', methods=['PUT'])
+@jwt_required()
+def update_incident_status(incident_id):
+    """Update incident status."""
+    incident = Incident.query.get(incident_id)
+    if not incident:
+        return jsonify({'error': 'Incident not found'}), 404
+
+    data = request.get_json(silent=True) or {}
+    new_status = data.get('status')
+    if not new_status:
+        return jsonify({'error': 'Status required'}), 400
+
+    try:
+        incident.status = IncidentStatus(new_status)
+    except ValueError:
+        return jsonify({'error': f'Invalid status: {new_status}'}), 400
+
+    db.session.commit()
+    logger.info(f"Incident {incident_id} status updated to {new_status}")
+    return jsonify(incident.to_dict()), 200
+
+
+@dashboard_bp.route('/abuse-flags', methods=['GET'])
+@jwt_required()
+def list_abuse_flags():
+    """List abuse flags for human review."""
+    page = int(request.args.get('page', 1))
+    per_page = int(request.args.get('per_page', 20))
+    reviewed = request.args.get('reviewed')
+
+    query = AbuseFlag.query.order_by(AbuseFlag.last_seen.desc())
+    if reviewed is not None:
+        query = query.filter_by(is_reviewed=(reviewed.lower() == 'true'))
+
+    result = paginate_query(query, page, per_page)
+    return jsonify(result), 200
+
+
+@dashboard_bp.route('/abuse-flags/<flag_id>/review', methods=['PUT'])
+@jwt_required()
+def review_abuse_flag(flag_id):
+    """Mark abuse flag as reviewed."""
+    flag = AbuseFlag.query.get(flag_id)
+    if not flag:
+        return jsonify({'error': 'Flag not found'}), 404
+
+    data = request.get_json(silent=True) or {}
+    flag.is_reviewed = True
+    flag.reviewer_notes = data.get('notes', '')
+    db.session.commit()
+    return jsonify(flag.to_dict()), 200

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Emergency Alert</title>
+</head>
+<body style="font-family: Arial, sans-serif; background:#f5f5f5; margin:0; padding:20px;">
+<div style="max-width:600px; margin:0 auto; background:white; border-radius:8px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+    <div style="background:#dc3545; padding:24px; text-align:center;">
+        <h1 style="color:white; margin:0; font-size:24px;">&#128691; Emergency SOS Alert</h1>
+    </div>
+    <div style="padding:24px;">
+        <p>Dear {{ contact_name }},</p>
+        <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:6px; padding:16px; margin:16px 0;">
+            <strong>&#9888; Someone who listed you as an emergency contact has triggered an SOS alert.</strong>
+        </div>
+        <p><strong>Location:</strong> {{ incident.location_zone or "Unknown Area" }}</p>
+        <p><strong>Time:</strong> {{ incident.timestamp }}</p>
+        <p style="color:#721c24; font-weight:bold;">Please try to contact them immediately and alert local authorities if necessary.</p>
+        <p style="margin-top:24px; font-size:14px; color:#6c757d;">This alert was sent by RAKSHA Safety Platform. If you believe this was a false alarm, please contact the person directly.</p>
+    </div>
+</div>
+</body>
+</html>

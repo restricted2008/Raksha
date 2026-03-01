@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    container_name: raksha_web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgresql://raksha:raksha_password@db:5432/raksha_db
+      - REDIS_URL=redis://redis:6379/0
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - ./uploads:/app/uploads
+    networks:
+      - raksha_network
+
+  db:
+    image: postgres:15-alpine
+    container_name: raksha_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: raksha_db
+      POSTGRES_USER: raksha
+      POSTGRES_PASSWORD: raksha_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U raksha -d raksha_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - raksha_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: raksha_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - raksha_network
+
+  nginx:
+    image: nginx:alpine
+    container_name: raksha_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./app/static:/static:ro
+    depends_on:
+      - web
+    networks:
+      - raksha_network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  raksha_network:
+    driver: bridge

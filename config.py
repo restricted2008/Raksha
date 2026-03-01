@@ -1,0 +1,115 @@
+import os
+from datetime import timedelta
+
+
+class Config:
+    """Base configuration."""
+    SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_recycle': 300,
+        'pool_pre_ping': True,
+        'pool_size': 10,
+        'max_overflow': 20,
+    }
+
+    # JWT
+    JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'jwt-secret-change-in-production')
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(seconds=int(os.environ.get('JWT_ACCESS_TOKEN_EXPIRES', 3600)))
+
+    # Redis
+    REDIS_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
+    RATELIMIT_STORAGE_URL = os.environ.get('REDIS_URL', 'memory://')
+
+    # SMS - MSG91
+    MSG91_API_KEY = os.environ.get('MSG91_API_KEY', '')
+    MSG91_SENDER_ID = os.environ.get('MSG91_SENDER_ID', 'RAKSHA')
+
+    # SMS - Textlocal (fallback)
+    TEXTLOCAL_API_KEY = os.environ.get('TEXTLOCAL_API_KEY', '')
+
+    # Exotel (missed call detection)
+    EXOTEL_SID = os.environ.get('EXOTEL_SID', '')
+    EXOTEL_TOKEN = os.environ.get('EXOTEL_TOKEN', '')
+    EXOTEL_VIRTUAL_NUMBER = os.environ.get('EXOTEL_VIRTUAL_NUMBER', '')
+
+    # KooKoo (fallback IVR)
+    KOOKOO_API_KEY = os.environ.get('KOOKOO_API_KEY', '')
+
+    # AWS S3
+    AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID', '')
+    AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY', '')
+    AWS_S3_BUCKET = os.environ.get('AWS_S3_BUCKET', 'raksha-evidence-bucket')
+    AWS_REGION = os.environ.get('AWS_REGION', 'ap-south-1')
+
+    # Firebase
+    FIREBASE_CREDENTIALS_PATH = os.environ.get('FIREBASE_CREDENTIALS_PATH', '')
+
+    # UIDAI Aadhaar API
+    UIDAI_API_URL = os.environ.get('UIDAI_API_URL', 'https://api.uidai.gov.in')
+
+    # Mail
+    MAIL_SERVER = os.environ.get('SMTP_HOST', 'smtp.gmail.com')
+    MAIL_PORT = int(os.environ.get('SMTP_PORT', 587))
+    MAIL_USE_TLS = True
+    MAIL_USERNAME = os.environ.get('SMTP_USERNAME', '')
+    MAIL_PASSWORD = os.environ.get('SMTP_PASSWORD', '')
+    MAIL_DEFAULT_SENDER = os.environ.get('SMTP_USERNAME', 'raksha@example.com')
+
+    # Encryption
+    ENCRYPTION_KEY = os.environ.get('ENCRYPTION_KEY', '')
+
+    # NGO Alerts
+    NGO_ALERT_EMAILS = os.environ.get('NGO_ALERT_EMAILS', '').split(',')
+
+    # Rate limiting
+    RATE_LIMIT_PER_MINUTE = int(os.environ.get('RATE_LIMIT_PER_MINUTE', 60))
+    RATELIMIT_DEFAULT = f"{os.environ.get('RATE_LIMIT_PER_MINUTE', 60)}/minute"
+
+    # Logging
+    LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO')
+
+    # CORS
+    CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '*').split(',')
+
+
+class DevelopmentConfig(Config):
+    """Development configuration."""
+    DEBUG = True
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', 'sqlite:///raksha_dev.db')
+    RATELIMIT_STORAGE_URL = 'memory://'
+
+
+class TestingConfig(Config):
+    """Testing configuration."""
+    TESTING = True
+    DEBUG = True
+    SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
+    SQLALCHEMY_ENGINE_OPTIONS = {}  # SQLite does not support pool_size/max_overflow
+    RATELIMIT_STORAGE_URL = 'memory://'
+    RATELIMIT_ENABLED = False
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
+    WTF_CSRF_ENABLED = False
+    MAIL_SUPPRESS_SEND = True
+
+
+class StagingConfig(Config):
+    """Staging configuration."""
+    DEBUG = False
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', '')
+
+
+class ProductionConfig(Config):
+    """Production configuration."""
+    DEBUG = False
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', '')
+    RATELIMIT_DEFAULT = "30/minute"
+
+
+config = {
+    'development': DevelopmentConfig,
+    'testing': TestingConfig,
+    'staging': StagingConfig,
+    'production': ProductionConfig,
+    'default': DevelopmentConfig,
+}
