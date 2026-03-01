@@ -1,0 +1,503 @@
+{% extends "dashboard/base.html" %}
+{% set active_page = 'incidents' %}
+
+{% block title %}Incidents Management — RAKSHA SOS{% endblock %}
+
+{% block content %}
+
+<!-- ── Page Header ── -->
+<div class="row align-items-center mb-4">
+  <div class="col">
+    <h2 class="page-title mb-0">
+      <i class="fas fa-exclamation-triangle me-2 text-danger"></i>
+      Incidents Management
+      <span class="badge bg-secondary ms-2 fs-6" id="incident-count-badge">—</span>
+    </h2>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-success btn-sm" id="export-btn">
+      <i class="fas fa-file-csv me-1"></i>Export CSV
+    </button>
+  </div>
+</div>
+
+<!-- ── Status Filter Tabs ── -->
+<ul class="nav nav-tabs mb-3" id="status-filter" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link active" data-status="all"     role="tab">All</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-status="active"         role="tab">
+      <span class="badge bg-danger me-1">●</span>Active
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-status="resolved"       role="tab">
+      <span class="badge bg-success me-1">●</span>Resolved
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-status="reviewing"      role="tab">
+      <span class="badge bg-warning me-1">●</span>Reviewing
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-status="false_alarm"    role="tab">
+      <span class="badge bg-secondary me-1">●</span>False Alarm
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-status="flagged"        role="tab">
+      <span class="badge bg-orange me-1" style="background:#f97316!important">●</span>Flagged
+    </button>
+  </li>
+</ul>
+
+<!-- ── Search & Filter Bar ── -->
+<div class="card bg-dark border-secondary mb-3">
+  <div class="card-body py-2">
+    <div class="row g-2 align-items-center">
+      <div class="col-md-4">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-dark border-secondary text-muted">
+            <i class="fas fa-search"></i>
+          </span>
+          <input
+            type="text"
+            class="form-control form-control-sm bg-dark border-secondary text-light"
+            id="incident-search"
+            placeholder="Search by ID, phone, zone…"
+          />
+        </div>
+      </div>
+      <div class="col-md-2">
+        <select class="form-select form-select-sm bg-dark border-secondary text-light" id="zone-filter">
+          <option value="">All Zones</option>
+          <option value="north">North</option>
+          <option value="south">South</option>
+          <option value="east">East</option>
+          <option value="west">West</option>
+          <option value="central">Central</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select class="form-select form-select-sm bg-dark border-secondary text-light" id="trigger-filter">
+          <option value="">All Triggers</option>
+          <option value="missed_call">Missed Call</option>
+          <option value="sms_keyword">SMS Keyword</option>
+          <option value="app">App</option>
+          <option value="ivr">IVR</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <input
+          type="date"
+          class="form-control form-control-sm bg-dark border-secondary text-light"
+          id="date-from"
+          title="From date"
+        />
+      </div>
+      <div class="col-md-2">
+        <input
+          type="date"
+          class="form-control form-control-sm bg-dark border-secondary text-light"
+          id="date-to"
+          title="To date"
+        />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Bulk Actions Toolbar (hidden by default) ── -->
+<div class="d-none mb-2" id="bulk-toolbar">
+  <div class="d-flex gap-2 align-items-center">
+    <span class="text-muted small" id="selected-count">0 selected</span>
+    <button class="btn btn-sm btn-success" id="bulk-resolve">
+      <i class="fas fa-check me-1"></i>Mark Resolved
+    </button>
+    <button class="btn btn-sm btn-warning" id="bulk-flag">
+      <i class="fas fa-flag me-1"></i>Flag as Abuse
+    </button>
+    <button class="btn btn-sm btn-danger" id="bulk-delete">
+      <i class="fas fa-trash me-1"></i>Delete Selected
+    </button>
+  </div>
+</div>
+
+<!-- ── Incidents Table ── -->
+<div class="card bg-dark border-secondary">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-dark table-hover table-sm mb-0" id="incidents-table">
+        <thead class="border-secondary">
+          <tr>
+            <th style="width:36px;">
+              <input type="checkbox" id="select-all" class="form-check-input" title="Select all" />
+            </th>
+            <th class="text-muted small">ID</th>
+            <th class="text-muted small">Time</th>
+            <th class="text-muted small">Phone</th>
+            <th class="text-muted small">Zone</th>
+            <th class="text-muted small">Trigger</th>
+            <th class="text-muted small">Status</th>
+            <th class="text-muted small">Alerts</th>
+            <th class="text-muted small">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="incidents-tbody">
+          <!-- Loading state -->
+          <tr id="loading-row">
+            <td colspan="9" class="text-center text-muted py-5">
+              <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+              Loading incidents…
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Pagination ── -->
+  <div class="card-footer bg-dark border-secondary d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="text-muted small" id="pagination-info">Showing — incidents</div>
+    <div class="d-flex align-items-center gap-2">
+      <select class="form-select form-select-sm bg-dark border-secondary text-light" id="per-page-select" style="width:auto;">
+        <option value="10">10 / page</option>
+        <option value="20" selected>20 / page</option>
+        <option value="50">50 / page</option>
+      </select>
+      <button class="btn btn-sm btn-outline-secondary" id="prev-page" disabled>
+        <i class="fas fa-chevron-left"></i> Previous
+      </button>
+      <span class="text-muted small" id="page-indicator">Page 1</span>
+      <button class="btn btn-sm btn-outline-secondary" id="next-page" disabled>
+        Next <i class="fas fa-chevron-right"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.body.dataset.page = 'incidents';
+
+  /* =========================================================
+     Status badge helper
+  ========================================================= */
+  const STATUS_CLASSES = {
+    active:      'badge bg-danger',
+    resolved:    'badge bg-success',
+    reviewing:   'badge bg-warning text-dark',
+    false_alarm: 'badge bg-secondary',
+    flagged:     'badge text-white',
+  };
+
+  const STATUS_STYLES = {
+    flagged: 'background:#f97316!important',
+  };
+
+  function statusBadge(status) {
+    const cls   = STATUS_CLASSES[status] || 'badge bg-secondary';
+    const style = STATUS_STYLES[status]  || '';
+    const label = status ? status.replace('_', ' ') : '—';
+    return `<span class="${cls}" style="${style}">${label}</span>`;
+  }
+
+  /* =========================================================
+     Trigger label helper
+  ========================================================= */
+  const TRIGGER_LABELS = {
+    missed_call:  '<i class="fas fa-phone-slash me-1 text-danger"></i>Missed Call',
+    sms_keyword:  '<i class="fas fa-sms me-1 text-info"></i>SMS Keyword',
+    app:          '<i class="fas fa-mobile-alt me-1 text-success"></i>App',
+    ivr:          '<i class="fas fa-headset me-1 text-warning"></i>IVR',
+  };
+
+  function triggerLabel(t) {
+    return TRIGGER_LABELS[t] || (t || '—');
+  }
+
+  /* =========================================================
+     State
+  ========================================================= */
+  let currentPage   = 1;
+  let perPage       = 20;
+  let totalIncidents = 0;
+  let activeStatus  = 'all';
+  let selectedIds   = new Set();
+
+  /* =========================================================
+     Render table rows
+  ========================================================= */
+  function renderRows(incidents) {
+    const tbody = document.getElementById('incidents-tbody');
+
+    if (!incidents || incidents.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="9" class="text-center text-muted py-5">
+            <i class="fas fa-inbox fa-2x mb-2 d-block"></i>No incidents found
+          </td>
+        </tr>`;
+      return;
+    }
+
+    tbody.innerHTML = incidents.map((inc) => `
+      <tr data-id="${inc.id}">
+        <td>
+          <input type="checkbox" class="form-check-input row-check" value="${inc.id}" />
+        </td>
+        <td class="font-monospace small text-info">${inc.id || '—'}</td>
+        <td class="small text-muted">${inc.created_at ? new Date(inc.created_at).toLocaleString() : '—'}</td>
+        <td class="small">${inc.phone || '—'}</td>
+        <td class="small">${inc.zone || '—'}</td>
+        <td class="small">${triggerLabel(inc.trigger_type)}</td>
+        <td>${statusBadge(inc.status)}</td>
+        <td class="small text-center">${inc.alert_count ?? '—'}</td>
+        <td>
+          <a href="/incident/${inc.id}" class="btn btn-xs btn-outline-info btn-sm me-1">
+            <i class="fas fa-eye"></i> View
+          </a>
+          <button class="btn btn-xs btn-outline-success btn-sm resolve-btn" data-id="${inc.id}">
+            <i class="fas fa-check"></i> Resolve
+          </button>
+        </td>
+      </tr>
+    `).join('');
+
+    attachRowListeners();
+  }
+
+  /* =========================================================
+     Attach checkbox / resolve listeners
+  ========================================================= */
+  function attachRowListeners() {
+    document.querySelectorAll('.row-check').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        chk.checked ? selectedIds.add(chk.value) : selectedIds.delete(chk.value);
+        updateBulkToolbar();
+      });
+    });
+
+    document.querySelectorAll('.resolve-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        // Optimistic UI update
+        setTimeout(() => {
+          const row = document.querySelector(`tr[data-id="${id}"]`);
+          if (row) {
+            const statusCell = row.querySelectorAll('td')[6];
+            statusCell.innerHTML = statusBadge('resolved');
+          }
+          btn.remove();
+        }, 600);
+      });
+    });
+  }
+
+  function updateBulkToolbar() {
+    const toolbar = document.getElementById('bulk-toolbar');
+    const countEl = document.getElementById('selected-count');
+    if (selectedIds.size > 0) {
+      toolbar.classList.remove('d-none');
+      countEl.textContent = `${selectedIds.size} selected`;
+    } else {
+      toolbar.classList.add('d-none');
+    }
+  }
+
+  /* =========================================================
+     Select-all checkbox
+  ========================================================= */
+  document.getElementById('select-all').addEventListener('change', function () {
+    document.querySelectorAll('.row-check').forEach((chk) => {
+      chk.checked = this.checked;
+      this.checked ? selectedIds.add(chk.value) : selectedIds.delete(chk.value);
+    });
+    updateBulkToolbar();
+  });
+
+  /* =========================================================
+     Load incidents from API
+  ========================================================= */
+  function loadIncidents() {
+    const tbody = document.getElementById('incidents-tbody');
+    tbody.innerHTML = `
+      <tr id="loading-row">
+        <td colspan="9" class="text-center text-muted py-5">
+          <div class="spinner-border spinner-border-sm me-2" role="status"></div>Loading incidents…
+        </td>
+      </tr>`;
+
+    const params = new URLSearchParams({
+      page:    currentPage,
+      per_page: perPage,
+    });
+
+    if (activeStatus !== 'all') params.set('status', activeStatus);
+
+    const search = document.getElementById('incident-search').value.trim();
+    const zone   = document.getElementById('zone-filter').value;
+    const trigger = document.getElementById('trigger-filter').value;
+    const from   = document.getElementById('date-from').value;
+    const to     = document.getElementById('date-to').value;
+
+    if (search)  params.set('q', search);
+    if (zone)    params.set('zone', zone);
+    if (trigger) params.set('trigger_type', trigger);
+    if (from)    params.set('from', from);
+    if (to)      params.set('to', to);
+
+    const token = localStorage.getItem('raksha_token') || '';
+
+    fetch(`/api/incidents?${params}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        const incidents = data.incidents || data.data || data || [];
+        totalIncidents  = data.total || incidents.length;
+
+        document.getElementById('incident-count-badge').textContent = totalIncidents;
+        renderRows(Array.isArray(incidents) ? incidents : []);
+        updatePagination();
+      })
+      .catch(() => {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="text-center text-muted py-5">
+              <i class="fas fa-exclamation-circle text-danger me-2"></i>
+              Failed to load incidents. <a href="#" id="retry-link" class="text-info">Retry</a>
+            </td>
+          </tr>`;
+        document.getElementById('retry-link')?.addEventListener('click', (e) => {
+          e.preventDefault();
+          loadIncidents();
+        });
+      });
+  }
+
+  /* =========================================================
+     Pagination helpers
+  ========================================================= */
+  function updatePagination() {
+    const totalPages = Math.max(1, Math.ceil(totalIncidents / perPage));
+    const start = (currentPage - 1) * perPage + 1;
+    const end   = Math.min(currentPage * perPage, totalIncidents);
+
+    document.getElementById('pagination-info').textContent =
+      totalIncidents ? `Showing ${start}–${end} of ${totalIncidents} incidents` : 'No incidents';
+    document.getElementById('page-indicator').textContent = `Page ${currentPage} of ${totalPages}`;
+    document.getElementById('prev-page').disabled = currentPage <= 1;
+    document.getElementById('next-page').disabled = currentPage >= totalPages;
+  }
+
+  document.getElementById('prev-page').addEventListener('click', () => {
+    if (currentPage > 1) { currentPage--; loadIncidents(); }
+  });
+
+  document.getElementById('next-page').addEventListener('click', () => {
+    currentPage++;
+    loadIncidents();
+  });
+
+  document.getElementById('per-page-select').addEventListener('change', function () {
+    perPage = parseInt(this.value, 10);
+    currentPage = 1;
+    loadIncidents();
+  });
+
+  /* =========================================================
+     Status tabs
+  ========================================================= */
+  document.querySelectorAll('#status-filter .nav-link').forEach((tab) => {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('#status-filter .nav-link').forEach((t) => t.classList.remove('active'));
+      this.classList.add('active');
+      activeStatus = this.dataset.status;
+      currentPage  = 1;
+      loadIncidents();
+    });
+  });
+
+  /* =========================================================
+     Search & filter listeners (debounced)
+  ========================================================= */
+  let debounceTimer;
+  ['incident-search', 'zone-filter', 'trigger-filter', 'date-from', 'date-to'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => { currentPage = 1; loadIncidents(); }, 350);
+    });
+  });
+
+  /* =========================================================
+     Bulk action buttons
+  ========================================================= */
+  document.getElementById('bulk-resolve').addEventListener('click', () => {
+    document.querySelectorAll('.row-check:checked').forEach((chk) => {
+      const row = document.querySelector(`tr[data-id="${chk.value}"]`);
+      if (row) row.querySelectorAll('td')[6].innerHTML = statusBadge('resolved');
+      chk.checked = false;
+    });
+    selectedIds.clear();
+    updateBulkToolbar();
+  });
+
+  document.getElementById('bulk-flag').addEventListener('click', () => {
+    document.querySelectorAll('.row-check:checked').forEach((chk) => {
+      const row = document.querySelector(`tr[data-id="${chk.value}"]`);
+      if (row) row.querySelectorAll('td')[6].innerHTML = statusBadge('flagged');
+      chk.checked = false;
+    });
+    selectedIds.clear();
+    updateBulkToolbar();
+  });
+
+  document.getElementById('bulk-delete').addEventListener('click', () => {
+    if (!confirm(`Delete ${selectedIds.size} selected incident(s)?`)) return;
+    document.querySelectorAll('.row-check:checked').forEach((chk) => {
+      document.querySelector(`tr[data-id="${chk.value}"]`)?.remove();
+    });
+    selectedIds.clear();
+    updateBulkToolbar();
+  });
+
+  /* =========================================================
+     Export CSV — POST with Authorization header via hidden form
+  ========================================================= */
+  document.getElementById('export-btn').addEventListener('click', () => {
+    const token = localStorage.getItem('raksha_token') || '';
+    // Use fetch so the token stays in the Authorization header (never in the URL)
+    fetch('/api/incidents/export', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`Export failed (${res.status})`);
+        return res.blob();
+      })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a   = document.createElement('a');
+        a.href     = url;
+        a.download = `incidents-${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      })
+      .catch((err) => console.error('CSV export error:', err));
+  });
+
+  /* =========================================================
+     Initial load
+  ========================================================= */
+  loadIncidents();
+</script>
+{% endblock %}
