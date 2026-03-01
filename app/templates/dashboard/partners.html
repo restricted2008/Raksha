@@ -1,0 +1,255 @@
+{% extends "dashboard/base.html" %}
+{% set active_page = 'partners' %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+  <!-- Page Header -->
+  <div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+      <h4 class="fw-bold text-white mb-0">NGO Partner Management</h4>
+      <small class="text-muted">Manage trusted partner organisations and data-sharing access</small>
+    </div>
+    <button class="btn btn-sm btn-info" id="add-partner-btn" data-bs-toggle="modal" data-bs-target="#addPartnerModal">
+      <i class="bi bi-plus-circle me-1"></i>Add Partner
+    </button>
+  </div>
+
+  <!-- Stats Row -->
+  <div class="row g-3 mb-4" id="partner-stats">
+    <div class="col-md-4">
+      <div class="card border-0 text-center py-3" style="background:rgba(255,255,255,0.06); border-radius:12px;">
+        <h3 class="text-white fw-bold mb-0" id="stat-total">—</h3>
+        <small class="text-muted">Total Partners</small>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 text-center py-3" style="background:rgba(255,255,255,0.06); border-radius:12px;">
+        <h3 class="text-success fw-bold mb-0" id="stat-active">—</h3>
+        <small class="text-muted">Active Partners</small>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 text-center py-3" style="background:rgba(255,255,255,0.06); border-radius:12px;">
+        <h3 class="text-info fw-bold mb-0" id="stat-regions">—</h3>
+        <small class="text-muted">Regions Covered</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Partners Grid -->
+  <div class="row g-3" id="partners-grid">
+    <!-- Skeleton -->
+    {% for _ in range(3) %}
+    <div class="col-md-4 skeleton-card">
+      <div class="card border-0 p-3" style="background:rgba(255,255,255,0.06); border-radius:14px; min-height:220px;">
+        <div class="placeholder-glow">
+          <span class="placeholder col-8 mb-2 d-block rounded"></span>
+          <span class="placeholder col-5 mb-3 d-block rounded"></span>
+          <span class="placeholder col-3 mb-2 d-block rounded"></span>
+          <span class="placeholder col-6 d-block rounded"></span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Empty State (hidden by default) -->
+  <div id="empty-state" class="text-center py-5 d-none">
+    <i class="bi bi-building-x" style="font-size:3rem; color:#444;"></i>
+    <p class="text-muted mt-2">No partner organisations found.</p>
+    <button class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#addPartnerModal">
+      Add your first partner
+    </button>
+  </div>
+
+</div>
+
+<!-- Add Partner Modal -->
+<div class="modal fade" id="addPartnerModal" tabindex="-1" aria-labelledby="addPartnerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0" style="background:#1a1a2e; border-radius:16px;">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title text-white" id="addPartnerModalLabel">
+          <i class="bi bi-building-add me-2 text-info"></i>Add NGO Partner
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <form id="add-partner-form" novalidate>
+          <div class="mb-3">
+            <label for="org-name" class="form-label text-muted small">Organisation Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control bg-dark text-white border-secondary" id="org-name" placeholder="e.g. Helping Hands Foundation" required>
+          </div>
+          <div class="mb-3">
+            <label for="contact-email" class="form-label text-muted small">Contact Email <span class="text-danger">*</span></label>
+            <input type="email" class="form-control bg-dark text-white border-secondary" id="contact-email" placeholder="contact@organisation.org" required>
+          </div>
+          <div class="mb-3">
+            <label for="partner-region" class="form-label text-muted small">Region <span class="text-danger">*</span></label>
+            <select class="form-select bg-dark text-white border-secondary" id="partner-region" required>
+              <option value="" disabled selected>Select region…</option>
+              <option>North India</option>
+              <option>South India</option>
+              <option>East India</option>
+              <option>West India</option>
+              <option>Central India</option>
+              <option>North-East India</option>
+              <option>Pan-India</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="partner-desc" class="form-label text-muted small">Description</label>
+            <textarea class="form-control bg-dark text-white border-secondary" id="partner-desc" rows="2" placeholder="Brief description of the organisation…"></textarea>
+          </div>
+          <div id="form-error" class="alert alert-danger py-2 d-none"></div>
+          <div class="d-flex justify-content-end gap-2 mt-3">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-sm btn-info" id="submit-partner-btn">
+              <span class="spinner-border spinner-border-sm me-1 d-none" id="submit-spinner"></span>
+              Register Partner
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.body.dataset.page = 'partners';
+
+  /* ── Fetch & render partners ─────────────────────── */
+  function fetchPartners() {
+    fetch('/api/ngo/partners')
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => renderPartners(data.partners || data))
+      .catch(() => renderPartners(getDemoPartners()));
+  }
+
+  function renderPartners(partners) {
+    document.querySelectorAll('.skeleton-card').forEach(el => el.remove());
+    const grid = document.getElementById('partners-grid');
+    const empty = document.getElementById('empty-state');
+
+    if (!partners.length) { empty.classList.remove('d-none'); return; }
+    empty.classList.add('d-none');
+
+    /* Stats */
+    const regions = [...new Set(partners.map(p => p.region))];
+    document.getElementById('stat-total').textContent   = partners.length;
+    document.getElementById('stat-active').textContent  = partners.filter(p => p.active).length;
+    document.getElementById('stat-regions').textContent = regions.length;
+
+    grid.innerHTML = partners.map(p => buildCard(p)).join('');
+
+    /* Toggle handlers */
+    grid.querySelectorAll('.active-toggle').forEach(tog => {
+      tog.addEventListener('change', () => {
+        const id      = tog.dataset.id;
+        const checked = tog.checked;
+        fetch(`/api/ngo/partners/${id}/toggle`, { method: 'PATCH' })
+          .then(r => { if (!r.ok) throw new Error('Server error'); })
+          .catch(() => {
+            tog.checked = !checked;   /* revert UI */
+            alert('Failed to update partner status. Please try again.');
+          });
+      });
+    });
+  }
+
+  function buildCard(p) {
+    const verified = p.verified;
+    const badge    = verified
+      ? `<span class="badge bg-success">Verified</span>`
+      : `<span class="badge" style="background:rgba(255,193,7,0.25);color:#ffc107;">Pending</span>`;
+    const checked  = p.active ? 'checked' : '';
+
+    return `
+    <div class="col-md-4">
+      <div class="card border-0 h-100" style="background:rgba(20,20,35,0.75); backdrop-filter:blur(10px); border-radius:14px; box-shadow:0 4px 20px rgba(0,0,0,0.35);">
+        <div class="card-body d-flex flex-column p-4">
+          <h5 class="text-white fw-bold mb-1">${escHtml(p.org_name || p.name)}</h5>
+          <p class="text-muted mb-2" style="font-size:0.82rem;">${escHtml(p.email)}</p>
+          <div class="mb-2 d-flex gap-2 flex-wrap">
+            <span class="badge" style="background:rgba(0,188,212,0.2); color:#00bcd4;">${escHtml(p.region)}</span>
+            ${badge}
+          </div>
+          <p class="text-muted mt-1 mb-3" style="font-size:0.8rem;">
+            <i class="bi bi-share me-1"></i>${p.incidents_shared ?? 0} incidents shared
+          </p>
+          <div class="d-flex align-items-center justify-content-between mt-auto">
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input active-toggle" type="checkbox" role="switch"
+                     id="tog-${p.id}" data-id="${p.id}" ${checked}>
+              <label class="form-check-label text-muted small" for="tog-${p.id}">
+                ${p.active ? 'Active' : 'Inactive'}
+              </label>
+            </div>
+            <a href="/dashboard/partners/${p.id}" class="btn btn-sm btn-outline-secondary" style="font-size:0.75rem;">
+              View Details
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function escHtml(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ── Modal form submit ───────────────────────────── */
+  document.getElementById('add-partner-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const errEl    = document.getElementById('form-error');
+    const spinner  = document.getElementById('submit-spinner');
+    const submitBtn = document.getElementById('submit-partner-btn');
+
+    errEl.classList.add('d-none');
+    spinner.classList.remove('d-none');
+    submitBtn.disabled = true;
+
+    const payload = {
+      org_name:    document.getElementById('org-name').value.trim(),
+      email:       document.getElementById('contact-email').value.trim(),
+      region:      document.getElementById('partner-region').value,
+      description: document.getElementById('partner-desc').value.trim()
+    };
+
+    fetch('/api/ngo/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(r => r.ok ? r.json() : r.json().then(d => Promise.reject(d.message || 'Registration failed')))
+      .then(() => {
+        bootstrap.Modal.getInstance(document.getElementById('addPartnerModal')).hide();
+        this.reset();
+        fetchPartners();
+      })
+      .catch(msg => {
+        errEl.textContent = msg || 'An error occurred. Please try again.';
+        errEl.classList.remove('d-none');
+      })
+      .finally(() => {
+        spinner.classList.add('d-none');
+        submitBtn.disabled = false;
+      });
+  });
+
+  /* ── Demo data ───────────────────────────────────── */
+  function getDemoPartners() {
+    return [
+      { id: 1, org_name: 'Shakti Foundation',   email: 'info@shakti.org',   region: 'North India',  verified: true,  active: true,  incidents_shared: 38 },
+      { id: 2, org_name: 'Safe Harbour Trust',  email: 'help@safeharbour.in', region: 'South India', verified: true,  active: true,  incidents_shared: 22 },
+      { id: 3, org_name: 'Prerna Welfare NGO',  email: 'prerna@welfare.org', region: 'West India',   verified: false, active: false, incidents_shared: 5  }
+    ];
+  }
+
+  /* ── Init ────────────────────────────────────────── */
+  fetchPartners();
+</script>
+{% endblock %}

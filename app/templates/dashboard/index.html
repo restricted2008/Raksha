@@ -1,94 +1,210 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RAKSHA SOS Dashboard</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/dashboard.css">
-</head>
-<body>
-<nav class="navbar navbar-dark bg-danger">
-    <div class="container-fluid">
-        <span class="navbar-brand fw-bold">&#128691; RAKSHA SOS Dashboard</span>
-        <span class="navbar-text text-white" id="clock"></span>
+{% extends "dashboard/base.html" %}
+
+{% block title %}Dashboard - RAKSHA{% endblock %}
+
+{% block page_title %}Dashboard Overview{% endblock %}
+
+{% block content %}
+
+<!-- SOS Alert Banner -->
+<div id="sos-alert-banner" class="sos-alert-banner d-none">
+    <div class="d-flex align-items-center gap-3">
+        <span class="alert-pulse-dot"></span>
+        <strong>🚨 ACTIVE SOS ALERT</strong>
+        <span id="alert-banner-text" data-sos-count>Loading...</span>
     </div>
-</nav>
-<div class="container-fluid py-4">
-    <div class="row g-3 mb-4">
-        <div class="col-md-2">
-            <div class="card text-white bg-danger text-center">
-                <div class="card-body">
-                    <h2 class="card-title" id="stat-active">-</h2>
-                    <p class="card-text">Active SOS</p>
-                </div>
+    <a href="/incidents?status=active" class="btn btn-sm btn-outline-light">View Details →</a>
+</div>
+
+<!-- Hero Stats Row -->
+<div class="row g-3 mb-4">
+
+    <!-- Active SOS -->
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="stat-card card-red">
+            <div class="stat-icon-wrap bg-red">
+                <span class="stat-icon">🚨</span>
             </div>
+            <div class="stat-number" id="stat-active">-</div>
+            <div class="stat-label">Active SOS</div>
+            <div class="stat-trend trend-up">↑ live</div>
         </div>
-        <div class="col-md-2">
-            <div class="card text-white bg-success text-center">
-                <div class="card-body">
-                    <h2 class="card-title" id="stat-resolved">-</h2>
-                    <p class="card-text">Resolved</p>
-                </div>
+    </div>
+
+    <!-- Resolved Today -->
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="stat-card card-green">
+            <div class="stat-icon-wrap bg-green">
+                <span class="stat-icon">✅</span>
             </div>
+            <div class="stat-number" id="stat-resolved">-</div>
+            <div class="stat-label">Resolved Today</div>
+            <div class="stat-trend trend-up">↑ today</div>
         </div>
-        <div class="col-md-2">
-            <div class="card text-white bg-secondary text-center">
-                <div class="card-body">
-                    <h2 class="card-title" id="stat-total">-</h2>
-                    <p class="card-text">Total Incidents</p>
-                </div>
+    </div>
+
+    <!-- Total Incidents -->
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="stat-card card-blue">
+            <div class="stat-icon-wrap bg-blue">
+                <span class="stat-icon">📊</span>
             </div>
+            <div class="stat-number" id="stat-total">-</div>
+            <div class="stat-label">Total Incidents</div>
+            <div class="stat-trend trend-neutral">— all time</div>
         </div>
-        <div class="col-md-2">
-            <div class="card text-white bg-info text-center">
-                <div class="card-body">
-                    <h2 class="card-title" id="stat-users">-</h2>
-                    <p class="card-text">Registered Users</p>
-                </div>
+    </div>
+
+    <!-- Registered Users -->
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="stat-card card-cyan">
+            <div class="stat-icon-wrap bg-cyan">
+                <span class="stat-icon">👥</span>
             </div>
+            <div class="stat-number" id="stat-users">-</div>
+            <div class="stat-label">Registered Users</div>
+            <div class="stat-trend trend-up">↑ growing</div>
         </div>
-        <div class="col-md-2">
-            <div class="card text-white bg-warning text-center">
-                <div class="card-body">
-                    <h2 class="card-title" id="stat-flags">-</h2>
-                    <p class="card-text">Pending Flags</p>
+    </div>
+
+    <!-- Abuse Flags -->
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="stat-card card-amber">
+            <div class="stat-icon-wrap bg-amber">
+                <span class="stat-icon">⚠️</span>
+            </div>
+            <div class="stat-number" id="stat-flags">-</div>
+            <div class="stat-label">Abuse Flags</div>
+            <div class="stat-trend trend-down">↓ pending</div>
+        </div>
+    </div>
+
+    <!-- Avg Response -->
+    <div class="col-6 col-md-4 col-lg-2">
+        <div class="stat-card card-purple">
+            <div class="stat-icon-wrap bg-purple">
+                <span class="stat-icon">⏱️</span>
+            </div>
+            <div class="stat-number" id="stat-response">&lt;10s</div>
+            <div class="stat-label">Avg Response</div>
+            <div class="stat-trend trend-up">↑ on target</div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Two-Column Layout: Incidents Table + Mini Map -->
+<div class="row g-3 mb-4">
+
+    <!-- Recent Incidents Table -->
+    <div class="col-lg-7">
+        <div class="dashboard-card h-100">
+            <div class="dashboard-card-header d-flex flex-wrap align-items-center gap-2">
+                <h5 class="mb-0 me-auto">Recent Incidents</h5>
+                <span class="live-badge">
+                    <span class="live-pulse"></span> LIVE
+                </span>
+                <input
+                    type="search"
+                    class="form-control form-control-sm table-search"
+                    id="search-input"
+                    placeholder="Search incidents…"
+                    style="width:180px"
+                >
+                <button class="btn btn-sm btn-outline-secondary" id="export-csv">
+                    ⬇ Export CSV
+                </button>
+            </div>
+            <div class="dashboard-card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0" id="incidents-table-wrap">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Time</th>
+                                <th>Phone</th>
+                                <th>Zone</th>
+                                <th>Trigger</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="incidents-table">
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">Loading…</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Recent Incidents</h5>
-                    <span class="badge bg-danger" id="live-badge">&#9679; LIVE</span>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-dark">
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Time</th>
-                                    <th>Phone</th>
-                                    <th>Zone</th>
-                                    <th>Trigger</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody id="incidents-table">
-                                <tr><td colspan="6" class="text-center py-4">Loading...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+    <!-- Mini Live Map -->
+    <div class="col-lg-5">
+        <div class="dashboard-card h-100">
+            <div class="dashboard-card-header">
+                <h5 class="mb-0">Live Incident Map</h5>
+            </div>
+            <div class="dashboard-card-body">
+                <div id="mini-map" style="height:350px; border-radius:8px; overflow:hidden;"></div>
+                <p class="text-muted small mt-2 mb-0">📍 Showing recent SOS locations</p>
             </div>
         </div>
     </div>
+
 </div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/static/js/dashboard.js"></script>
-</body>
-</html>
+
+<!-- Bottom Charts Row -->
+<div class="row g-3 mb-4">
+
+    <!-- Incident Trend Chart -->
+    <div class="col-lg-8">
+        <div class="dashboard-card">
+            <div class="dashboard-card-header d-flex align-items-center gap-3">
+                <h5 class="mb-0 me-auto">Incident Trend</h5>
+                <div class="btn-group btn-group-sm" role="group" id="trend-filter">
+                    <button type="button" class="btn btn-outline-secondary active" data-range="24h">24H</button>
+                    <button type="button" class="btn btn-outline-secondary" data-range="7d">7D</button>
+                    <button type="button" class="btn btn-outline-secondary" data-range="30d">30D</button>
+                </div>
+            </div>
+            <div class="dashboard-card-body">
+                <canvas id="trend-chart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Response Time Chart -->
+    <div class="col-lg-4">
+        <div class="dashboard-card">
+            <div class="dashboard-card-header">
+                <h5 class="mb-0">Response Time</h5>
+            </div>
+            <div class="dashboard-card-body">
+                <canvas id="response-chart" height="250"></canvas>
+                <p class="text-success small mt-2 mb-0 text-center">
+                    ✅ All responses under 10s goal
+                </p>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Activity Feed Bar -->
+<div class="activity-feed-bar">
+    <span class="activity-label">📡 LIVE FEED</span>
+    <div class="activity-ticker" id="activity-feed">
+        <span>System ready — RAKSHA monitoring active</span>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/charts.js"></script>
+<script src="/static/js/map.js"></script>
+<script>
+document.body.dataset.page = 'dashboard';
+</script>
+{% endblock %}

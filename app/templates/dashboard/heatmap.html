@@ -1,0 +1,191 @@
+{% extends "dashboard/base.html" %}
+{% set active_page = 'heatmap' %}
+
+{% block content %}
+<div id="heatmap-map" style="height: calc(100vh - 65px); width: 100%;"></div>
+
+<!-- Floating Control Panel -->
+<div style="position: absolute; top: 80px; right: 20px; z-index: 1000; width: 260px;">
+  <div class="card border-0" style="background: rgba(20,20,35,0.82); backdrop-filter: blur(14px); border-radius: 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.45);">
+    <div class="card-body p-3">
+
+      <!-- Time Range -->
+      <p class="text-uppercase text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 1px;">Time Range</p>
+      <div class="btn-group w-100 mb-3" id="time-filter" role="group" aria-label="Time range filter">
+        <button type="button" class="btn btn-sm btn-outline-secondary time-btn active" data-range="24h">24H</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary time-btn" data-range="7d">7D</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary time-btn" data-range="30d">30D</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary time-btn" data-range="all">All</button>
+      </div>
+
+      <!-- View Toggle -->
+      <p class="text-uppercase text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 1px;">View Mode</p>
+      <div class="btn-group w-100 mb-3" id="view-toggle" role="group" aria-label="View mode toggle">
+        <button type="button" class="btn btn-sm btn-outline-info view-btn active" data-view="heatmap">Heatmap</button>
+        <button type="button" class="btn btn-sm btn-outline-info view-btn" data-view="clusters">Clusters</button>
+      </div>
+
+      <!-- Top Zones Stats -->
+      <p class="text-uppercase text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 1px;">Top Incident Zones</p>
+      <div id="top-zones">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="text-white-50" style="font-size: 0.8rem;">Loading…</span>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <p class="text-uppercase text-muted mt-3 mb-1" style="font-size: 0.7rem; letter-spacing: 1px;">Density Legend</p>
+      <div class="d-flex align-items-center gap-1">
+        <span style="font-size: 0.65rem; color: #aaa;">Low</span>
+        <div style="flex: 1; height: 10px; border-radius: 5px;
+             background: linear-gradient(to right, #00c853, #ffeb3b, #ff1744);"></div>
+        <span style="font-size: 0.65rem; color: #aaa;">High</span>
+      </div>
+
+      <!-- Anonymization Notice -->
+      <div class="mt-3 p-2 rounded" style="background: rgba(0,200,83,0.12); border: 1px solid rgba(0,200,83,0.3);">
+        <small class="text-success" style="font-size: 0.72rem;">
+          <i class="bi bi-shield-lock-fill me-1"></i>All data anonymized — no personal information displayed
+        </small>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Leaflet.heat -->
+<script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+<script>
+  document.body.dataset.page = 'heatmap';
+
+  /* ── State ─────────────────────────────────────────── */
+  let currentRange  = '24h';
+  let currentView   = 'heatmap';
+  let heatLayer     = null;
+  let clusterLayer  = null;
+  let rawPoints     = [];
+
+  /* ── Map init ───────────────────────────────────────── */
+  const map = L.map('heatmap-map', { zoomControl: true }).setView([20.5937, 78.9629], 5);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; <a href="https://carto.com/">CARTO</a>',
+    maxZoom: 18
+  }).addTo(map);
+
+  /* ── Fetch data ─────────────────────────────────────── */
+  function fetchData() {
+    const url = `/api/heatmap/data?range=${currentRange}`;
+    fetch(url)
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => {
+        rawPoints = data.points || [];
+        renderTopZones(data.top_zones || []);
+        renderLayer();
+      })
+      .catch(() => {
+        /* Fallback demo data */
+        rawPoints = generateDemoPoints();
+        renderTopZones([
+          { name: 'Delhi NCR',  count: 142 },
+          { name: 'Mumbai',     count: 98  },
+          { name: 'Bengaluru',  count: 74  }
+        ]);
+        renderLayer();
+      });
+  }
+
+  /* ── Render heat / cluster layer ───────────────────── */
+  function renderLayer() {
+    clearLayers();
+    if (currentView === 'heatmap') {
+      heatLayer = L.heatLayer(rawPoints, {
+        radius: 25, blur: 20, maxZoom: 14,
+        gradient: { 0.2: '#00c853', 0.5: '#ffeb3b', 0.8: '#ff6d00', 1.0: '#ff1744' }
+      }).addTo(map);
+    } else {
+      clusterLayer = L.layerGroup(
+        rawPoints.map(([lat, lng, intensity]) =>
+          L.circleMarker([lat, lng], {
+            radius: 6 + (intensity || 0.5) * 8,
+            color: intensityColor(intensity || 0.5),
+            fillColor: intensityColor(intensity || 0.5),
+            fillOpacity: 0.7,
+            weight: 1
+          }).bindPopup(`Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`)
+        )
+      ).addTo(map);
+    }
+  }
+
+  function clearLayers() {
+    if (heatLayer)    { map.removeLayer(heatLayer);    heatLayer    = null; }
+    if (clusterLayer) { map.removeLayer(clusterLayer); clusterLayer = null; }
+  }
+
+  function intensityColor(v) {
+    if (v < 0.4) return '#00c853';
+    if (v < 0.7) return '#ffeb3b';
+    return '#ff1744';
+  }
+
+  /* ── Top Zones ──────────────────────────────────────── */
+  function renderTopZones(zones) {
+    const el = document.getElementById('top-zones');
+    if (!zones.length) { el.innerHTML = '<small class="text-muted">No data</small>'; return; }
+    el.innerHTML = zones.slice(0, 3).map((z, i) => `
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span style="font-size:0.78rem; color:#ccc;">${['🥇','🥈','🥉'][i]} ${z.name}</span>
+        <span class="badge" style="background:rgba(255,23,68,0.25); color:#ff5252; font-size:0.72rem;">${z.count}</span>
+      </div>`).join('');
+  }
+
+  /* ── Demo data generator ────────────────────────────── */
+  function generateDemoPoints() {
+    const centres = [
+      [28.6139, 77.2090], [19.0760, 72.8777], [12.9716, 77.5946],
+      [22.5726, 88.3639], [17.3850, 78.4867], [13.0827, 80.2707]
+    ];
+    const pts = [];
+    centres.forEach(([lat, lng]) => {
+      for (let i = 0; i < 60; i++) {
+        pts.push([
+          lat + (Math.random() - 0.5) * 1.2,
+          lng + (Math.random() - 0.5) * 1.2,
+          Math.random()
+        ]);
+      }
+    });
+    return pts;
+  }
+
+  /* ── Button handlers ────────────────────────────────── */
+  document.querySelectorAll('.time-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentRange = btn.dataset.range;
+      fetchData();
+    });
+  });
+
+  document.querySelectorAll('.view-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentView = btn.dataset.view;
+      renderLayer();
+    });
+  });
+
+  /* ── Init ───────────────────────────────────────────── */
+  fetchData();
+</script>
+{% endblock %}

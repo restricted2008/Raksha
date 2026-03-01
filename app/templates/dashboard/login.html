@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAKSHA SOS — Login</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Bootstrap 5.3 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+
+  <!-- Font Awesome 6.5 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <!-- Local CSS -->
+  <link rel="stylesheet" href="/static/css/dashboard.css" />
+  <link rel="stylesheet" href="/static/css/login.css" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background: #0a0e1a;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── Particle canvas ── */
+    #particles-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ── Login card ── */
+    .login-card {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 420px;
+      padding: 40px;
+      background: rgba(17, 24, 39, 0.95);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      border-radius: 16px;
+      box-shadow: 0 8px 48px rgba(0, 0, 0, 0.6);
+    }
+
+    /* ── Logo ── */
+    .logo-icon {
+      font-size: 3rem;
+      color: #ef4444;
+      filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.8)) drop-shadow(0 0 24px rgba(239, 68, 68, 0.4));
+    }
+
+    .brand-name {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.1em;
+      margin: 0;
+    }
+
+    .brand-subtitle {
+      font-size: 0.72rem;
+      color: #6b7280;
+      line-height: 1.4;
+      margin-top: 4px;
+    }
+
+    .brand-tagline {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #22d3ee;
+      margin-top: 6px;
+    }
+
+    /* ── Form elements ── */
+    .form-label {
+      color: #9ca3af;
+      font-size: 0.82rem;
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+
+    .form-control {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      color: #f9fafb;
+      padding: 10px 14px;
+      font-size: 0.95rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .form-control:focus {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(239, 68, 68, 0.5);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+      color: #f9fafb;
+      outline: none;
+    }
+
+    .form-control::placeholder { color: #4b5563; }
+
+    /* ── Buttons ── */
+    .btn-send-otp {
+      background: #ef4444;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 11px;
+      width: 100%;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-send-otp:hover {
+      background: #dc2626;
+      box-shadow: 0 4px 18px rgba(239, 68, 68, 0.45);
+    }
+
+    .btn-verify {
+      background: #16a34a;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 11px;
+      width: 100%;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-verify:hover {
+      background: #15803d;
+      box-shadow: 0 4px 18px rgba(22, 163, 74, 0.45);
+    }
+
+    /* ── Message banner ── */
+    #login-message {
+      border-radius: 8px;
+      font-size: 0.85rem;
+      padding: 10px 14px;
+    }
+
+    /* ── Demo note ── */
+    .demo-note {
+      font-size: 0.75rem;
+      color: #4b5563;
+      text-align: center;
+      margin-top: 12px;
+    }
+
+    .demo-note span { color: #6b7280; }
+  </style>
+</head>
+<body>
+
+  <!-- Particle canvas -->
+  <canvas id="particles-canvas"></canvas>
+
+  <!-- Login card -->
+  <div class="login-card">
+
+    <!-- Branding -->
+    <div class="text-center mb-4">
+      <div class="mb-3">
+        <i class="fas fa-shield-alt logo-icon"></i>
+      </div>
+      <p class="brand-name">RAKSHA</p>
+      <p class="brand-subtitle">Real-time Automated Knowledge System for Helpline &amp; Alerts</p>
+      <p class="brand-tagline">"One Missed Call Saves Lives"</p>
+    </div>
+
+    <!-- Message area -->
+    <div id="login-message" class="alert d-none mb-3" role="alert"></div>
+
+    <!-- Phone number field -->
+    <div class="mb-3" id="phone-group">
+      <label class="form-label" for="phone-input">Phone Number</label>
+      <input
+        type="tel"
+        id="phone-input"
+        class="form-control"
+        placeholder="+91 XXXXX XXXXX"
+        maxlength="15"
+        autocomplete="tel"
+      />
+    </div>
+
+    <!-- Send OTP button -->
+    <button class="btn-send-otp mb-3" id="btn-send-otp" type="button">
+      <i class="fas fa-paper-plane me-2"></i>Send OTP
+    </button>
+
+    <!-- OTP field (hidden initially) -->
+    <div class="mb-3 d-none" id="otp-group">
+      <label class="form-label" for="otp-input">One-Time Password</label>
+      <input
+        type="text"
+        id="otp-input"
+        class="form-control"
+        placeholder="Enter 6-digit OTP"
+        maxlength="6"
+        autocomplete="one-time-code"
+        inputmode="numeric"
+      />
+    </div>
+
+    <!-- Verify & Login button (hidden initially) -->
+    <button class="btn-verify d-none" id="btn-verify" type="button">
+      <i class="fas fa-check-circle me-2"></i>Verify &amp; Login
+    </button>
+
+    <!-- Demo note -->
+    <p class="demo-note">
+      <i class="fas fa-info-circle me-1"></i>
+      <span>Demo: Use any phone number &nbsp;|&nbsp; OTP: <strong>123456</strong></span>
+    </p>
+
+  </div><!-- /.login-card -->
+
+  <!-- Bootstrap 5.3 JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script>
+    /* =========================================================
+       Particle animation
+    ========================================================= */
+    (function () {
+      const canvas = document.getElementById('particles-canvas');
+      const ctx = canvas.getContext('2d');
+      let particles = [];
+      const COUNT = 70;
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      function randomBetween(a, b) { return a + Math.random() * (b - a); }
+
+      function createParticle() {
+        return {
+          x: randomBetween(0, canvas.width),
+          y: randomBetween(0, canvas.height),
+          r: randomBetween(1, 3),
+          dx: randomBetween(-0.4, 0.4),
+          dy: randomBetween(-0.6, -0.1),
+          alpha: randomBetween(0.2, 0.7),
+          color: Math.random() > 0.5 ? '239,68,68' : '34,211,238',
+        };
+      }
+
+      function initParticles() {
+        particles = Array.from({ length: COUNT }, createParticle);
+      }
+
+      function drawParticle(p) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${p.color},${p.alpha})`;
+        ctx.fill();
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach((p) => {
+          p.x += p.dx;
+          p.y += p.dy;
+
+          // Reset when off-screen
+          if (p.y < -10 || p.x < -10 || p.x > canvas.width + 10) {
+            Object.assign(p, createParticle(), { y: canvas.height + 5 });
+          }
+          drawParticle(p);
+        });
+        requestAnimationFrame(animate);
+      }
+
+      window.addEventListener('resize', () => { resize(); initParticles(); });
+      resize();
+      initParticles();
+      animate();
+    })();
+
+    /* =========================================================
+       Form interaction
+    ========================================================= */
+    const phoneInput  = document.getElementById('phone-input');
+    const otpInput    = document.getElementById('otp-input');
+    const otpGroup    = document.getElementById('otp-group');
+    const btnSendOtp  = document.getElementById('btn-send-otp');
+    const btnVerify   = document.getElementById('btn-verify');
+    const msgDiv      = document.getElementById('login-message');
+
+    function showMessage(text, type) {
+      msgDiv.className = `alert alert-${type}`;
+      msgDiv.textContent = text;
+      msgDiv.classList.remove('d-none');
+    }
+
+    function hideMessage() {
+      msgDiv.classList.add('d-none');
+    }
+
+    /* ── Send OTP ── */
+    btnSendOtp.addEventListener('click', function () {
+      const phone = phoneInput.value.trim();
+      if (!phone) {
+        showMessage('Please enter a phone number.', 'danger');
+        return;
+      }
+      hideMessage();
+      btnSendOtp.disabled = true;
+      btnSendOtp.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Sending…';
+
+      // Simulate network delay
+      setTimeout(() => {
+        otpGroup.classList.remove('d-none');
+        btnVerify.classList.remove('d-none');
+        btnSendOtp.innerHTML = '<i class="fas fa-redo me-2"></i>Resend OTP';
+        btnSendOtp.disabled = false;
+        showMessage('OTP sent! (Demo OTP: 123456)', 'success');
+        otpInput.focus();
+      }, 1000);
+    });
+
+    /* ── Verify & Login ── */
+    btnVerify.addEventListener('click', function () {
+      const phone = phoneInput.value.trim();
+      const otp   = otpInput.value.trim();
+
+      if (!otp) {
+        showMessage('Please enter the OTP.', 'danger');
+        return;
+      }
+
+      hideMessage();
+      btnVerify.disabled = true;
+      btnVerify.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Verifying…';
+
+      fetch('/api/users/auth/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, otp }),
+      })
+        .then((res) => {
+          // Distinguish HTTP-level errors from network failures
+          if (!res.ok) {
+            return res.json().catch(() => ({})).then((body) => {
+              throw new Error(body.message || `Server error (${res.status}). Please try again.`);
+            });
+          }
+          return res.json();
+        })
+        .then((data) => {
+          if (data.token) {
+            localStorage.setItem('raksha_token', data.token);
+            showMessage('Login successful! Redirecting…', 'success');
+            setTimeout(() => { window.location.href = '/dashboard'; }, 800);
+          } else {
+            throw new Error(data.message || 'Invalid OTP. Please try again.');
+          }
+        })
+        .catch((err) => {
+          // Network failure (e.g. offline) — fall back to demo mode
+          if (!navigator.onLine) {
+            showMessage('You appear to be offline. Please check your connection.', 'warning');
+            btnVerify.disabled = false;
+            btnVerify.innerHTML = '<i class="fas fa-check-circle me-2"></i>Verify &amp; Login';
+            return;
+          }
+          // Demo fallback: accept OTP 123456 when the API is unreachable
+          if (otp === '123456') {
+            localStorage.setItem('raksha_token', 'demo-token-' + Date.now());
+            showMessage('Login successful! Redirecting…', 'success');
+            setTimeout(() => { window.location.href = '/dashboard'; }, 800);
+          } else {
+            showMessage(err.message || 'Invalid OTP. Please try again.', 'danger');
+            btnVerify.disabled = false;
+            btnVerify.innerHTML = '<i class="fas fa-check-circle me-2"></i>Verify &amp; Login';
+          }
+        });
+    });
+
+    /* Allow Enter key in OTP field */
+    otpInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') btnVerify.click();
+    });
+
+    /* Allow Enter key in phone field */
+    phoneInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') btnSendOtp.click();
+    });
+  </script>
+</body>
+</html>

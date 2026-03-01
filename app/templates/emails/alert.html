@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🚨 RAKSHA SOS ALERT</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0a0e1a;font-family:Arial,Helvetica,sans-serif;">
+
+  <!-- Wrapper -->
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#0a0e1a;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+
+        <!-- Card -->
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0"
+               style="max-width:600px;width:100%;background-color:#12172a;border-radius:8px;overflow:hidden;border:1px solid #7f1d1d;">
+
+          <!-- ── Header ── -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#7f1d1d,#991b1b);padding:28px 32px;text-align:center;">
+              <p style="margin:0;font-size:13px;color:#fca5a5;letter-spacing:0.12em;text-transform:uppercase;">
+                RAKSHA Safety Platform
+              </p>
+              <h1 style="margin:8px 0 0;font-size:28px;font-weight:800;color:#ffffff;letter-spacing:0.05em;">
+                🚨 RAKSHA SOS ALERT
+              </h1>
+            </td>
+          </tr>
+
+          <!-- ── Body ── -->
+          <tr>
+            <td style="padding:32px;">
+
+              <!-- Greeting -->
+              <p style="margin:0 0 20px;font-size:15px;color:#e2e8f0;">
+                Dear <strong style="color:#ffffff;">{{ contact_name }}</strong>,
+              </p>
+              <p style="margin:0 0 24px;font-size:14px;color:#94a3b8;line-height:1.6;">
+                An SOS incident has been triggered on the RAKSHA platform. Please review the details
+                below and take immediate action.
+              </p>
+
+              <!-- URGENT callout -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                     style="margin-bottom:28px;">
+                <tr>
+                  <td style="background:rgba(220,38,38,0.15);border:1px solid rgba(220,38,38,0.5);
+                              border-left:4px solid #dc2626;border-radius:6px;padding:16px 20px;">
+                    <p style="margin:0;font-size:14px;font-weight:700;color:#fca5a5;
+                               text-transform:uppercase;letter-spacing:0.08em;">
+                      ⚠️ URGENT ACTION REQUIRED
+                    </p>
+                    <p style="margin:6px 0 0;font-size:13px;color:#fecaca;line-height:1.5;">
+                      This alert was generated automatically. Please verify the situation and
+                      contact emergency services if necessary.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Incident details table -->
+              <p style="margin:0 0 10px;font-size:12px;font-weight:700;color:#64748b;
+                         text-transform:uppercase;letter-spacing:0.1em;">
+                Incident Details
+              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                     style="border-collapse:collapse;border-radius:6px;overflow:hidden;">
+                {% set rows = [
+                  ('Incident ID',   '#' ~ incident.id),
+                  ('Time',          incident.created_at | string),
+                  ('Zone / Area',   incident.zone if incident.zone else 'N/A'),
+                  ('Trigger Type',  incident.trigger_type if incident.trigger_type else 'Manual SOS'),
+                  ('Status',        incident.status | upper),
+                ] %}
+                {% for label, value in rows %}
+                <tr>
+                  <td style="padding:10px 14px;font-size:13px;color:#94a3b8;
+                              background:{% if loop.index is odd %}rgba(255,255,255,0.03){% else %}rgba(255,255,255,0.06){% endif %};
+                              border-bottom:1px solid rgba(255,255,255,0.06);width:38%;">
+                    {{ label }}
+                  </td>
+                  <td style="padding:10px 14px;font-size:13px;font-weight:600;color:#e2e8f0;
+                              background:{% if loop.index is odd %}rgba(255,255,255,0.03){% else %}rgba(255,255,255,0.06){% endif %};
+                              border-bottom:1px solid rgba(255,255,255,0.06);">
+                    {% if label == 'Status' %}
+                      <span style="display:inline-block;padding:2px 10px;border-radius:20px;
+                                   font-size:11px;font-weight:700;letter-spacing:0.06em;
+                                   background:rgba(220,38,38,0.2);color:#f87171;
+                                   border:1px solid rgba(220,38,38,0.4);">
+                        {{ value }}
+                      </span>
+                    {% else %}
+                      {{ value }}
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </table>
+
+              <!-- Location (if available) -->
+              {% if incident.latitude and incident.longitude %}
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                     style="margin-top:20px;">
+                <tr>
+                  <td style="background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.25);
+                              border-radius:6px;padding:14px 18px;">
+                    <p style="margin:0;font-size:13px;color:#67e8f9;">
+                      📍 <strong>Location:</strong>
+                      {{ incident.latitude | round(5) }}, {{ incident.longitude | round(5) }}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+              {% endif %}
+
+            </td>
+          </tr>
+
+          <!-- ── Footer ── -->
+          <tr>
+            <td style="background:#080b14;padding:20px 32px;border-top:1px solid rgba(255,255,255,0.06);
+                        text-align:center;">
+              <p style="margin:0;font-size:11px;color:#475569;line-height:1.7;">
+                <strong style="color:#64748b;">RAKSHA Safety Platform</strong> &nbsp;|&nbsp;
+                Automated Alert &nbsp;|&nbsp; Zero Cost Technology<br/>
+                This is an automated message. Do not reply directly to this email.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+        <!-- /Card -->
+
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>

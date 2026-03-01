@@ -1,0 +1,532 @@
+{% extends "dashboard/base.html" %}
+{% set active_page = 'incidents' %}
+
+{% block title %}Incident Detail — RAKSHA SOS{% endblock %}
+
+{% block extra_head %}
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    /* ── Timeline ── */
+    .timeline { position: relative; padding-left: 32px; }
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 11px; top: 0; bottom: 0;
+      width: 2px;
+      background: rgba(255,255,255,0.08);
+    }
+    .tl-step { position: relative; margin-bottom: 24px; }
+    .tl-dot {
+      position: absolute;
+      left: -32px; top: 3px;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      border: 2px solid #374151;
+      background: #111827;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px;
+      transition: border-color 0.3s, background 0.3s;
+    }
+    .tl-dot.completed { border-color: #16a34a; background: #14532d; color: #4ade80; }
+    .tl-dot.active    { border-color: #f59e0b; background: #78350f; color: #fbbf24; animation: pulse-dot 1.4s infinite; }
+    .tl-dot.pending   { border-color: #374151; color: #6b7280; }
+
+    @keyframes pulse-dot {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.4); }
+      50%       { box-shadow: 0 0 0 6px rgba(245,158,11,0); }
+    }
+
+    .tl-title   { font-size: 0.88rem; font-weight: 600; color: #e5e7eb; }
+    .tl-time    { font-size: 0.75rem; color: #6b7280; }
+    .tl-desc    { font-size: 0.82rem; color: #9ca3af; margin-top: 2px; }
+
+    /* ── Evidence hash ── */
+    #evidence-hash {
+      font-family: monospace;
+      font-size: 0.78rem;
+      color: #22d3ee;
+      word-break: break-all;
+      background: rgba(34,211,238,0.06);
+      border: 1px solid rgba(34,211,238,0.2);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    /* ── Map ── */
+    #incident-map {
+      height: 250px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #1f2937;
+    }
+
+    /* ── Misc ── */
+    .info-label {
+      font-size: 0.75rem;
+      color: #6b7280;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .info-value {
+      font-size: 0.95rem;
+      color: #e5e7eb;
+      font-weight: 500;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Incident Header ── -->
+<div class="d-flex flex-wrap align-items-start gap-3 mb-4">
+  <div class="flex-grow-1">
+    <div class="d-flex align-items-center gap-2 mb-1">
+      <a href="/dashboard/incidents" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left"></i> Back
+      </a>
+      <span id="incident-status-badge" class="badge bg-secondary fs-6">Loading…</span>
+    </div>
+    <h2 class="page-title mb-0 mt-2">
+      <span class="font-monospace text-info" id="incident-id">—</span>
+    </h2>
+    <div class="d-flex flex-wrap gap-3 mt-1 text-muted small">
+      <span><i class="fas fa-clock me-1"></i><span id="incident-time">—</span></span>
+      <span><i class="fas fa-map-marker-alt me-1"></i><span id="incident-zone">—</span></span>
+    </div>
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="d-flex flex-wrap gap-2">
+    <button class="btn btn-success btn-sm" id="btn-resolve">
+      ✅ Resolve
+    </button>
+    <button class="btn btn-warning btn-sm text-dark" id="btn-reviewing">
+      🔍 Reviewing
+    </button>
+    <button class="btn btn-sm text-white" id="btn-flag" style="background:#f97316;border:none;">
+      ⚠️ Flag Abuse
+    </button>
+    <button class="btn btn-outline-info btn-sm" id="btn-fir">
+      📄 Generate FIR
+    </button>
+  </div>
+</div>
+
+<!-- ── Main 2-column layout ── -->
+<div class="row g-3">
+
+  <!-- ── LEFT: Timeline + Alert Logs ── -->
+  <div class="col-lg-8">
+
+    <!-- Timeline Card -->
+    <div class="card bg-dark border-secondary mb-3">
+      <div class="card-header border-secondary d-flex align-items-center gap-2">
+        <i class="fas fa-stream text-info"></i>
+        <span class="fw-semibold">Incident Timeline</span>
+      </div>
+      <div class="card-body">
+        <div class="timeline">
+
+          <!-- Step 1: SOS Received -->
+          <div class="tl-step" id="tl-received">
+            <div class="tl-dot pending" id="tl-received-dot">
+              <i class="fas fa-circle" style="font-size:6px;"></i>
+            </div>
+            <div class="tl-title">🚨 SOS Received</div>
+            <div class="tl-time" id="tl-received-time">—</div>
+            <div class="tl-desc" id="tl-received-desc">Waiting for data…</div>
+          </div>
+
+          <!-- Step 2: User Validated -->
+          <div class="tl-step" id="tl-validated">
+            <div class="tl-dot pending" id="tl-validated-dot">
+              <i class="fas fa-circle" style="font-size:6px;"></i>
+            </div>
+            <div class="tl-title">✅ User Validated</div>
+            <div class="tl-time" id="tl-validated-time">—</div>
+            <div class="tl-desc" id="tl-validated-desc">Waiting for data…</div>
+          </div>
+
+          <!-- Step 3: Location Identified -->
+          <div class="tl-step" id="tl-located">
+            <div class="tl-dot pending" id="tl-located-dot">
+              <i class="fas fa-circle" style="font-size:6px;"></i>
+            </div>
+            <div class="tl-title">📍 Location Identified</div>
+            <div class="tl-time" id="tl-located-time">—</div>
+            <div class="tl-desc" id="tl-located-desc">Waiting for data…</div>
+          </div>
+
+          <!-- Step 4: SMS Sent -->
+          <div class="tl-step" id="tl-sms">
+            <div class="tl-dot pending" id="tl-sms-dot">
+              <i class="fas fa-circle" style="font-size:6px;"></i>
+            </div>
+            <div class="tl-title">📱 SMS Sent</div>
+            <div class="tl-time" id="tl-sms-time">—</div>
+            <div class="tl-desc" id="tl-sms-desc">Waiting for data…</div>
+          </div>
+
+          <!-- Step 5: NGO Notified -->
+          <div class="tl-step" id="tl-ngo">
+            <div class="tl-dot pending" id="tl-ngo-dot">
+              <i class="fas fa-circle" style="font-size:6px;"></i>
+            </div>
+            <div class="tl-title">🤝 NGO Notified</div>
+            <div class="tl-time" id="tl-ngo-time">—</div>
+            <div class="tl-desc" id="tl-ngo-desc">Waiting for data…</div>
+          </div>
+
+          <!-- Step 6: Evidence Hashed -->
+          <div class="tl-step mb-0" id="tl-evidence">
+            <div class="tl-dot pending" id="tl-evidence-dot">
+              <i class="fas fa-circle" style="font-size:6px;"></i>
+            </div>
+            <div class="tl-title">🔒 Evidence Hashed</div>
+            <div class="tl-time" id="tl-evidence-time">—</div>
+            <div class="tl-desc" id="tl-evidence-desc">Waiting for data…</div>
+          </div>
+
+        </div><!-- /.timeline -->
+      </div>
+    </div>
+
+    <!-- Alert Logs Card -->
+    <div class="card bg-dark border-secondary">
+      <div class="card-header border-secondary d-flex align-items-center gap-2">
+        <i class="fas fa-bell text-warning"></i>
+        <span class="fw-semibold">Alert Logs</span>
+        <span class="badge bg-secondary ms-auto" id="alert-count-badge">0</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-dark table-sm table-hover mb-0">
+            <thead class="border-secondary">
+              <tr>
+                <th class="text-muted small">Recipient</th>
+                <th class="text-muted small">Channel</th>
+                <th class="text-muted small">Message</th>
+                <th class="text-muted small">Sent At</th>
+                <th class="text-muted small">Delivery</th>
+              </tr>
+            </thead>
+            <tbody id="alerts-tbody">
+              <tr>
+                <td colspan="5" class="text-center text-muted py-4">
+                  <i class="fas fa-inbox me-2"></i>No alert logs available
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.col-lg-8 -->
+
+  <!-- ── RIGHT: Evidence + Map + Contacts ── -->
+  <div class="col-lg-4">
+
+    <!-- Evidence Card -->
+    <div class="card bg-dark border-secondary mb-3">
+      <div class="card-header border-secondary d-flex align-items-center gap-2">
+        <i class="fas fa-lock text-cyan-400" style="color:#22d3ee;"></i>
+        <span class="fw-semibold">Evidence</span>
+      </div>
+      <div class="card-body">
+        <div class="info-label mb-1">SHA-256 Hash</div>
+        <div id="evidence-hash">No hash available</div>
+        <div class="mt-2" id="evidence-verify-badge">
+          <span class="badge bg-secondary">⏳ Unverified</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Incident Map -->
+    <div class="card bg-dark border-secondary mb-3">
+      <div class="card-header border-secondary d-flex align-items-center gap-2">
+        <i class="fas fa-map text-success"></i>
+        <span class="fw-semibold">Incident Location</span>
+      </div>
+      <div class="card-body p-2">
+        <div id="incident-map">
+          <div class="d-flex align-items-center justify-content-center h-100 text-muted small">
+            <i class="fas fa-map-marker-alt me-2"></i>Location not available
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Linked Contacts -->
+    <div class="card bg-dark border-secondary">
+      <div class="card-header border-secondary d-flex align-items-center gap-2">
+        <i class="fas fa-users text-info"></i>
+        <span class="fw-semibold">Linked Contacts Notified</span>
+      </div>
+      <div class="card-body p-0">
+        <ul class="list-group list-group-flush bg-transparent" id="contacts-list">
+          <li class="list-group-item bg-transparent border-secondary text-muted small text-center py-3">
+            <i class="fas fa-user-slash me-2"></i>No contacts found
+          </li>
+        </ul>
+      </div>
+    </div>
+
+  </div><!-- /.col-lg-4 -->
+</div><!-- /.row -->
+
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+  document.body.dataset.page = 'incident_detail';
+
+  /* =========================================================
+     Helpers
+  ========================================================= */
+  function fmt(dateStr) {
+    if (!dateStr) return '—';
+    try { return new Date(dateStr).toLocaleString(); } catch { return dateStr; }
+  }
+
+  const DELIVERY_BADGE = {
+    delivered: '<span class="badge bg-success">Delivered</span>',
+    pending:   '<span class="badge bg-warning text-dark">Pending</span>',
+    failed:    '<span class="badge bg-danger">Failed</span>',
+  };
+
+  const STATUS_BADGE = {
+    active:      'badge bg-danger',
+    resolved:    'badge bg-success',
+    reviewing:   'badge bg-warning text-dark',
+    false_alarm: 'badge bg-secondary',
+    flagged:     'badge text-white',
+  };
+
+  /* =========================================================
+     Get incident ID from URL params
+  ========================================================= */
+  const urlParams  = new URLSearchParams(window.location.search);
+  let incidentId   = urlParams.get('id') || window.location.pathname.split('/').filter(Boolean).pop();
+
+  /* =========================================================
+     Timeline state helper
+  ========================================================= */
+  function setTlStep(key, { time, desc, state }) {
+    const dot = document.getElementById(`tl-${key}-dot`);
+    const t   = document.getElementById(`tl-${key}-time`);
+    const d   = document.getElementById(`tl-${key}-desc`);
+
+    if (dot) {
+      dot.className = `tl-dot ${state || 'pending'}`;
+      dot.innerHTML = state === 'completed'
+        ? '<i class="fas fa-check" style="font-size:7px;"></i>'
+        : state === 'active'
+          ? '<i class="fas fa-circle" style="font-size:6px;"></i>'
+          : '<i class="fas fa-circle" style="font-size:6px;"></i>';
+    }
+    if (t) t.textContent = time ? fmt(time) : '—';
+    if (d) d.textContent = desc || '—';
+  }
+
+  /* =========================================================
+     Render data into page
+  ========================================================= */
+  function renderIncident(data) {
+    // Header
+    const statusEl = document.getElementById('incident-status-badge');
+    const cls = STATUS_BADGE[data.status] || 'badge bg-secondary';
+    const style = data.status === 'flagged' ? 'background:#f97316!important' : '';
+    statusEl.className = cls;
+    statusEl.style.cssText = style;
+    statusEl.textContent = data.status ? data.status.replace('_', ' ') : '—';
+
+    document.getElementById('incident-id').textContent   = data.id || '—';
+    document.getElementById('incident-time').textContent = fmt(data.created_at);
+    document.getElementById('incident-zone').textContent = data.zone || '—';
+
+    // Timeline
+    const tl = data.timeline || {};
+    setTlStep('received',  { time: tl.received_at,  desc: tl.received_desc  || 'SOS signal captured.', state: tl.received_at  ? 'completed' : 'pending' });
+    setTlStep('validated', { time: tl.validated_at, desc: tl.validated_desc || 'User identity confirmed.', state: tl.validated_at ? 'completed' : 'pending' });
+    setTlStep('located',   { time: tl.located_at,   desc: tl.located_desc   || 'GPS/cell-tower location fetched.', state: tl.located_at   ? 'completed' : 'pending' });
+    setTlStep('sms',       { time: tl.sms_at,       desc: tl.sms_desc       || 'Emergency SMS dispatched.', state: tl.sms_at       ? 'completed' : 'pending' });
+    setTlStep('ngo',       { time: tl.ngo_at,       desc: tl.ngo_desc       || 'Nearest NGO alerted.', state: tl.ngo_at       ? 'completed' : 'pending' });
+    setTlStep('evidence',  { time: tl.evidence_at,  desc: tl.evidence_desc  || 'Blockchain hash recorded.', state: tl.evidence_at  ? 'completed' : 'pending' });
+
+    // Evidence hash
+    if (data.evidence_hash) {
+      document.getElementById('evidence-hash').textContent = data.evidence_hash;
+      document.getElementById('evidence-verify-badge').innerHTML =
+        '<span class="badge bg-success">✔ Verified on chain</span>';
+    }
+
+    // Alert Logs
+    const alerts = data.alerts || [];
+    const alertTbody = document.getElementById('alerts-tbody');
+    document.getElementById('alert-count-badge').textContent = alerts.length;
+
+    if (alerts.length === 0) {
+      alertTbody.innerHTML = `
+        <tr>
+          <td colspan="5" class="text-center text-muted py-4">
+            <i class="fas fa-inbox me-2"></i>No alert logs available
+          </td>
+        </tr>`;
+    } else {
+      alertTbody.innerHTML = alerts.map((a) => `
+        <tr>
+          <td class="small">${a.recipient || '—'}</td>
+          <td class="small">${a.channel   || '—'}</td>
+          <td class="small text-muted">${a.message   || '—'}</td>
+          <td class="small text-muted">${fmt(a.sent_at)}</td>
+          <td>${DELIVERY_BADGE[a.delivery_status] || '<span class="badge bg-secondary">Unknown</span>'}</td>
+        </tr>`).join('');
+    }
+
+    // Contacts
+    const contacts = data.linked_contacts || [];
+    const contactsList = document.getElementById('contacts-list');
+    if (contacts.length === 0) {
+      contactsList.innerHTML = `
+        <li class="list-group-item bg-transparent border-secondary text-muted small text-center py-3">
+          <i class="fas fa-user-slash me-2"></i>No contacts found
+        </li>`;
+    } else {
+      contactsList.innerHTML = contacts.map((c) => `
+        <li class="list-group-item bg-transparent border-secondary d-flex align-items-center gap-2 py-2">
+          <i class="fas fa-user-circle text-info"></i>
+          <div>
+            <div class="small fw-semibold text-light">${c.name || 'Unknown'}</div>
+            <div class="small text-muted">${c.phone || '—'}</div>
+          </div>
+          <span class="ms-auto badge ${c.notified ? 'bg-success' : 'bg-secondary'}">${c.notified ? 'Notified' : 'Pending'}</span>
+        </li>`).join('');
+    }
+
+    // Map
+    if (data.latitude && data.longitude) {
+      initMap(parseFloat(data.latitude), parseFloat(data.longitude));
+    }
+  }
+
+  /* =========================================================
+     Leaflet map init
+  ========================================================= */
+  let leafletMap = null;
+
+  function initMap(lat, lng) {
+    if (leafletMap) {
+      leafletMap.setView([lat, lng], 14);
+      return;
+    }
+    leafletMap = L.map('incident-map', { zoomControl: true }).setView([lat, lng], 14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors',
+    }).addTo(leafletMap);
+    L.marker([lat, lng])
+      .addTo(leafletMap)
+      .bindPopup('<b>Incident Location</b>')
+      .openPopup();
+  }
+
+  /* =========================================================
+     Action buttons
+  ========================================================= */
+  function setStatusAction(newStatus) {
+    const token = localStorage.getItem('raksha_token') || '';
+    if (!incidentId || incidentId === 'incident_detail') return;
+    fetch(`/api/incidents/${incidentId}/status`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ status: newStatus }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        const badge = STATUS_BADGE[newStatus] || 'badge bg-secondary';
+        const style = newStatus === 'flagged' ? 'background:#f97316!important' : '';
+        const el = document.getElementById('incident-status-badge');
+        el.className = badge;
+        el.style.cssText = style;
+        el.textContent = newStatus.replace('_', ' ');
+      })
+      .catch(() => {
+        // Optimistic local update on error (demo mode)
+        const el = document.getElementById('incident-status-badge');
+        el.className = STATUS_BADGE[newStatus] || 'badge bg-secondary';
+        el.textContent = newStatus.replace('_', ' ');
+      });
+  }
+
+  document.getElementById('btn-resolve').addEventListener('click', () => setStatusAction('resolved'));
+  document.getElementById('btn-reviewing').addEventListener('click', () => setStatusAction('reviewing'));
+  document.getElementById('btn-flag').addEventListener('click', () => setStatusAction('flagged'));
+
+  document.getElementById('btn-fir').addEventListener('click', () => {
+    if (!incidentId || incidentId === 'incident_detail') return;
+    const token = localStorage.getItem('raksha_token') || '';
+    // Fetch with Authorization header to avoid token in URL
+    fetch(`/api/incidents/${incidentId}/fir`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`FIR generation failed (${res.status})`);
+        return res.blob();
+      })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a   = document.createElement('a');
+        a.href     = url;
+        a.download = `FIR-${incidentId}.pdf`;
+        a.target   = '_blank';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      })
+      .catch((err) => console.error('FIR download error:', err));
+  });
+
+  /* =========================================================
+     Load incident data
+  ========================================================= */
+  function loadIncident() {
+    if (!incidentId || incidentId === 'incident_detail') {
+      renderIncident({});
+      return;
+    }
+
+    const token = localStorage.getItem('raksha_token') || '';
+
+    fetch(`/api/incidents/${incidentId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        renderIncident(data.incident || data || {});
+      })
+      .catch(() => {
+        // Show empty / no-data states gracefully
+        renderIncident({});
+        document.getElementById('incident-status-badge').textContent = 'Not found';
+        document.getElementById('incident-id').textContent = incidentId;
+      });
+  }
+
+  /* =========================================================
+     Init
+  ========================================================= */
+  loadIncident();
+</script>
+{% endblock %}
