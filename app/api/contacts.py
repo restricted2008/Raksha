@@ -43,6 +43,12 @@ def add_contact():
     if existing_count >= 5:
         return jsonify({'error': 'Maximum 5 emergency contacts allowed'}), 400
 
+    # Validate email format if provided
+    if email:
+        from ..utils.validators import validate_email
+        if not validate_email(email):
+            return jsonify({'error': 'Invalid email format'}), 400
+
     contact = EmergencyContact(
         user_id=user_id,
         name=name,
@@ -75,7 +81,11 @@ def update_contact(contact_id):
     if 'relationship' in data:
         contact.relationship = sanitize_input(data['relationship'])
     if 'email' in data:
-        contact.email = data['email'].strip()
+        from ..utils.validators import validate_email
+        email_val = data['email'].strip()
+        if email_val and not validate_email(email_val):
+            return jsonify({'error': 'Invalid email format'}), 400
+        contact.email = email_val
     if 'is_primary' in data:
         contact.is_primary = bool(data['is_primary'])
 

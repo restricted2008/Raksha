@@ -42,7 +42,10 @@ def _save_locally(data: bytes, filename: str) -> str:
     """Save file locally as fallback."""
     upload_dir = os.path.join(os.getcwd(), 'uploads', 'evidence')
     os.makedirs(upload_dir, exist_ok=True)
-    safe_name = filename.replace('/', '_')
+    # Sanitize: strip path separators and '..' to prevent traversal
+    import re
+    safe_name = re.sub(r'[/\\]', '_', filename)
+    safe_name = safe_name.replace('..', '_')
     path = os.path.join(upload_dir, safe_name)
     with open(path, 'wb') as f:
         f.write(data)
@@ -54,7 +57,13 @@ def download_file(url: str) -> bytes:
     """Download file from S3 or local path."""
     if url.startswith('local://'):
         path = url[8:]
-        with open(path, 'rb') as f:
+        # Prevent path traversal: resolve and verify it's within upload dir
+        import os
+        upload_dir = os.path.realpath(os.path.join(os.getcwd(), 'uploads', 'evidence'))
+        real_path = os.path.realpath(path)
+        if not real_path.startswith(upload_dir):
+            raise ValueError(f"Path traversal blocked: {path}")
+        with open(real_path, 'rb') as f:
             return f.read()
 
     import boto3

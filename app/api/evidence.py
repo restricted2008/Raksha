@@ -32,15 +32,33 @@ def upload_evidence():
     if not file:
         return jsonify({'error': 'No file provided'}), 400
 
+    # Validate file size (max 50MB)
+    MAX_FILE_SIZE = 50 * 1024 * 1024
     file_data = file.read()
+    if len(file_data) > MAX_FILE_SIZE:
+        return jsonify({'error': 'File too large (max 50MB)'}), 413
+
+    # Validate allowed MIME types
+    ALLOWED_MIME_TYPES = {
+        'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/aac', 'audio/mp4',
+        'audio/webm', 'audio/x-m4a', 'image/jpeg', 'image/png',
+        'application/octet-stream',
+    }
+    content_type = file.content_type or 'application/octet-stream'
+    if content_type not in ALLOWED_MIME_TYPES:
+        return jsonify({'error': f'File type not allowed: {content_type}'}), 400
+
     evidence_type = request.form.get('type', 'audio')
 
     try:
+        # Sanitize filename to prevent path traversal
+        import os, re as _re
+        safe_filename = _re.sub(r'[^\w.\-]', '_', os.path.basename(file.filename or 'upload'))
         evidence = create_evidence_entry(
             incident_id=incident_id,
             file_data=file_data,
-            filename=file.filename,
-            content_type=file.content_type or 'application/octet-stream',
+            filename=safe_filename,
+            content_type=content_type,
             evidence_type=evidence_type,
         )
         return jsonify(evidence.to_dict()), 201

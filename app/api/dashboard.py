@@ -35,8 +35,11 @@ def get_stats():
 @jwt_required()
 def list_incidents():
     """List incidents with filters and pagination."""
-    page = int(request.args.get('page', 1))
-    per_page = int(request.args.get('per_page', 20))
+    try:
+        page = int(request.args.get('page', 1))
+        per_page = int(request.args.get('per_page', 20))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid pagination parameters'}), 400
     status = request.args.get('status')
 
     query = Incident.query.order_by(Incident.created_at.desc())
@@ -95,8 +98,11 @@ def update_incident_status(incident_id):
 @jwt_required()
 def list_abuse_flags():
     """List abuse flags for human review."""
-    page = int(request.args.get('page', 1))
-    per_page = int(request.args.get('per_page', 20))
+    try:
+        page = int(request.args.get('page', 1))
+        per_page = int(request.args.get('per_page', 20))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid pagination parameters'}), 400
     reviewed = request.args.get('reviewed')
 
     query = AbuseFlag.query.order_by(AbuseFlag.last_seen.desc())

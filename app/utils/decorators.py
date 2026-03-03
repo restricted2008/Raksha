@@ -27,12 +27,20 @@ def validate_exotel_signature(fn):
         signature = request.headers.get('X-Exotel-Signature', '')
         token = current_app.config.get('EXOTEL_TOKEN', '')
 
-        if token and signature:
-            body = request.get_data()
-            expected = hmac.new(token.encode(), body, hashlib.sha256).hexdigest()
-            if not hmac.compare_digest(signature, expected):
-                logger.warning("Invalid Exotel webhook signature")
-                return jsonify({'error': 'Invalid signature'}), 401
+        if not token:
+            # In production, token must be configured; skip validation in dev only
+            logger.debug("Exotel token not configured, skipping signature validation")
+            return fn(*args, **kwargs)
+
+        if not signature:
+            logger.warning("Missing Exotel webhook signature header")
+            return jsonify({'error': 'Missing signature'}), 401
+
+        body = request.get_data()
+        expected = hmac.new(token.encode(), body, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            logger.warning("Invalid Exotel webhook signature")
+            return jsonify({'error': 'Invalid signature'}), 401
 
         return fn(*args, **kwargs)
     return wrapper

@@ -1,6 +1,7 @@
 import logging
 import threading
 from flask import Blueprint, request, jsonify, current_app
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..extensions import db, limiter
 from ..models import Incident, User, TriggerType, IncidentStatus
 from ..services.exotel_service import parse_webhook as parse_exotel
@@ -9,6 +10,7 @@ from ..services.location_service import get_location_from_tower
 from ..services.alert_service import dispatch_alerts
 from ..services.abuse_detection_service import check_velocity, check_daily_volume
 from ..utils.validators import validate_phone
+from ..utils.decorators import validate_exotel_signature
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +30,7 @@ def _process_sos_async(app, incident_id, phone):
 
 @sos_bp.route('', methods=['POST'])
 @limiter.limit("100/minute")
+@validate_exotel_signature
 def receive_sos():
     """Receive Exotel missed call webhook. Must respond within 1 second."""
     try:
@@ -118,10 +121,18 @@ def receive_sos_kookoo():
 
 
 @sos_bp.route('/status/<incident_id>', methods=['GET'])
+@jwt_required()
 @limiter.limit("60/minute")
 def get_incident_status(incident_id):
-    """Get incident status."""
+    """Get incident status (authenticated users only)."""
+    from ..utils.validators import validate_uuid
+    if not validate_uuid(incident_id):
+        return jsonify({'error': 'Invalid incident ID'}), 400
     incident = Incident.query.get(incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
+    # Only allow the incident owner or admin to view
+    user_id = get_jwt_identity()
+    if incident.user_id and incident.user_id != str(user_id):
+        return jsonify({'error': 'Access denied'}), 403
     return jsonify(incident.to_dict()), 200

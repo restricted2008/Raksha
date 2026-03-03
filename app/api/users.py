@@ -42,7 +42,7 @@ def register_user():
     db.session.add(user)
     db.session.commit()
 
-    logger.info(f"New user registered: {phone}")
+    logger.info(f"New user registered: {phone[-4:].rjust(len(phone), '*')}")
     return jsonify({'message': 'User registered successfully', 'user': user.to_dict()}), 201
 
 
@@ -100,13 +100,16 @@ def verify_phone():
     if not user:
         return jsonify({'error': 'User not found'}), 404
 
-    if len(otp) == 6 and otp.isdigit():
-        user.is_verified = True
-        db.session.commit()
-        access_token = create_access_token(identity=user.id)
-        return jsonify({'access_token': access_token, 'user': user.to_dict()}), 200
+    # Verify OTP against stored/sent OTP (via SMS gateway or cache)
+    from ..services.sms_service import verify_otp_code
+    if not verify_otp_code(phone, otp):
+        logger.warning(f"Failed OTP verification attempt for phone: {phone[-4:].rjust(len(phone), '*')}")
+        return jsonify({'error': 'Invalid or expired OTP'}), 401
 
-    return jsonify({'error': 'Invalid OTP'}), 401
+    user.is_verified = True
+    db.session.commit()
+    access_token = create_access_token(identity=str(user.id))
+    return jsonify({'access_token': access_token, 'user': user.to_dict()}), 200
 
 
 @users_bp.route('/account', methods=['DELETE'])
@@ -120,5 +123,5 @@ def deactivate_account():
 
     user.is_active = False
     db.session.commit()
-    logger.info(f"Account deactivated: {user.phone}")
+    logger.info(f"Account deactivated: user_id={user.id}")
     return jsonify({'message': 'Account deactivated'}), 200

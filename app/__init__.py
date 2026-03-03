@@ -38,7 +38,7 @@ def register_error_handlers(app):
 
     @app.errorhandler(400)
     def bad_request(e):
-        return {'error': 'Bad request', 'message': str(e)}, 400
+        return {'error': 'Bad request', 'message': 'Invalid request'}, 400
 
     @app.errorhandler(401)
     def unauthorized(e):
@@ -50,7 +50,7 @@ def register_error_handlers(app):
 
     @app.errorhandler(404)
     def not_found(e):
-        return {'error': 'Not found', 'message': str(e)}, 404
+        return {'error': 'Not found', 'message': 'Resource not found'}, 404
 
     @app.errorhandler(429)
     def rate_limit_exceeded(e):

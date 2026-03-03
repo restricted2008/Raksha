@@ -20,6 +20,7 @@ def list_partners():
 
 
 @ngo_bp.route('/partners', methods=['POST'])
+@jwt_required()
 @limiter.limit("10/minute")
 def register_partner():
     """Register new NGO partner."""
@@ -32,6 +33,10 @@ def register_partner():
 
     if not name or not email:
         return jsonify({'error': 'Name and email are required'}), 400
+
+    from ..utils.validators import validate_email
+    if not validate_email(email):
+        return jsonify({'error': 'Invalid email format'}), 400
 
     if NgoPartner.query.filter_by(email=email).first():
         return jsonify({'error': 'Email already registered'}), 409
@@ -66,8 +71,11 @@ def verify_partner(partner_id):
 @jwt_required()
 def get_ngo_alerts():
     """Get alerts for NGO partner."""
-    page = int(request.args.get('page', 1))
-    per_page = int(request.args.get('per_page', 20))
+    try:
+        page = int(request.args.get('page', 1))
+        per_page = int(request.args.get('per_page', 20))
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid pagination parameters'}), 400
     query = AlertLog.query.filter_by(channel=AlertChannel.EMAIL).order_by(AlertLog.created_at.desc())
     result = paginate_query(query, page, per_page)
     return jsonify(result), 200
