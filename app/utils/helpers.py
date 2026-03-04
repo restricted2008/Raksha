@@ -3,7 +3,8 @@ def format_sos_sms(user_name: str, location_zone: str) -> str:
     Format SOS SMS alert message.
     Fits within 160 characters for basic phones.
     """
-    msg = f"[RAKSHA SOS] {user_name} needs help - {location_zone}. Call them immediately. This is an automated emergency alert."
+    msg = (f"[RAKSHA SOS] {user_name} needs help - {location_zone}. "
+           f"Call them immediately. This is an automated emergency alert.")
     return msg[:160]
 
 

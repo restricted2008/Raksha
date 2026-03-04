@@ -13,11 +13,14 @@ def create_app(config_name=None):
     app = Flask(__name__)
     app.config.from_object(config.get(config_name, config['default']))
 
+    # Production-grade logging
+    log_format = '%(asctime)s %(levelname)s %(name)s [%(filename)s:%(lineno)d] %(message)s'
     logging.basicConfig(
         level=getattr(logging, app.config.get('LOG_LEVEL', 'INFO')),
-        format='%(asctime)s %(levelname)s %(name)s %(message)s'
+        format=log_format,
     )
 
+    # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
@@ -25,11 +28,29 @@ def create_app(config_name=None):
     cors.init_app(app, resources={r"/api/*": {"origins": app.config.get('CORS_ORIGINS', '*')}})
     mail.init_app(app)
 
+    # Register blueprints
     from .api import register_blueprints
     register_blueprints(app)
 
+    # Error handlers
     register_error_handlers(app)
 
+    # Initialize database tables and blockchain genesis
+    with app.app_context():
+        # Import all models to ensure they're registered with SQLAlchemy
+        from . import models  # noqa: F401
+        db.create_all()
+
+        # Initialize blockchain genesis block
+        if app.config.get('BLOCKCHAIN_ENABLED', True):
+            try:
+                from .services.blockchain_service import BlockchainService
+                BlockchainService.create_genesis_block()
+                app.logger.info("Blockchain genesis block initialized")
+            except Exception as e:
+                app.logger.warning(f"Blockchain genesis init skipped: {e}")
+
+    app.logger.info(f"RAKSHA app created [{config_name}] | Blockchain: {app.config.get('BLOCKCHAIN_ENABLED', True)}")
     return app
 
 

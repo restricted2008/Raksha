@@ -1,7 +1,3 @@
-import pytest
-from unittest.mock import patch
-
-
 def test_check_velocity_no_flag(app, db):
     """No velocity flag when count is under threshold."""
     with app.app_context():

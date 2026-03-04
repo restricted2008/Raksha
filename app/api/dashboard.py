@@ -29,7 +29,17 @@ def get_stats():
         'false_alarms': false_alarms,
         'total_users': total_users,
         'pending_abuse_flags': pending_flags,
+        'blockchain_blocks': _get_chain_length(),
     }), 200
+
+
+def _get_chain_length():
+    """Safely get blockchain chain length."""
+    try:
+        from ..services.blockchain_service import BlockchainService
+        return BlockchainService.get_chain_length()
+    except Exception:
+        return 0
 
 
 @dashboard_bp.route('/incidents', methods=['GET'])

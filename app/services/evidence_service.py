@@ -49,6 +49,19 @@ def create_evidence_entry(
     db.session.add(evidence)
     db.session.commit()
     logger.info(f"Evidence created: {evidence.id} hash={sha256[:16]}...")
+
+    # Auto-add to blockchain for tamper-proof chain
+    try:
+        from .blockchain_service import BlockchainService
+        block = BlockchainService.add_evidence_block(
+            evidence_id=evidence.id,
+            evidence_hash=sha256,
+            incident_id=incident_id,
+        )
+        logger.info(f"Evidence {evidence.id} chained to block #{block.block_index}")
+    except Exception as e:
+        logger.error(f"Blockchain chaining failed for evidence {evidence.id}: {e}")
+
     return evidence
 
 

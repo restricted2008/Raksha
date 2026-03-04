@@ -72,6 +72,16 @@ class Config:
     # CORS - NEVER default to '*' in production
     CORS_ORIGINS = os.environ.get('CORS_ORIGINS', 'https://raksha.app').split(',')
 
+    # Blockchain
+    BLOCKCHAIN_ENABLED = os.environ.get('BLOCKCHAIN_ENABLED', 'true').lower() == 'true'
+    BLOCKCHAIN_DIFFICULTY = int(os.environ.get('BLOCKCHAIN_DIFFICULTY', 4))
+    BLOCKCHAIN_AUTO_ANCHOR = os.environ.get('BLOCKCHAIN_AUTO_ANCHOR', 'false').lower() == 'true'
+
+    # Ethereum (optional anchoring)
+    ETHEREUM_RPC_URL = os.environ.get('ETHEREUM_RPC_URL', '')
+    ETHEREUM_PRIVATE_KEY = os.environ.get('ETHEREUM_PRIVATE_KEY', '')
+    ETHEREUM_CHAIN_ID = int(os.environ.get('ETHEREUM_CHAIN_ID', 11155111))  # Sepolia testnet
+
 
 class DevelopmentConfig(Config):
     """Development configuration."""
@@ -104,6 +114,11 @@ class ProductionConfig(Config):
     DEBUG = False
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', '')
     RATELIMIT_DEFAULT = "30/minute"
+    RATELIMIT_STORAGE_URL = os.environ.get('REDIS_URL', 'redis://redis:6379/0')
+    SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    PREFERRED_URL_SCHEME = 'https'
 
 
 config = {

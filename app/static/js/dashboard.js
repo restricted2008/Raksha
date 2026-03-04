@@ -60,7 +60,8 @@ class RakshaDashboard {
             'stat-resolved':  data.resolved_incidents  ?? 0,
             'stat-total':     data.total_incidents     ?? 0,
             'stat-users':     data.total_users         ?? 0,
-            'stat-flags':     data.pending_abuse_flags ?? 0
+            'stat-flags':     data.pending_abuse_flags ?? 0,
+            'stat-blocks':    data.blockchain_blocks   ?? 0
         };
 
         for (const [id, value] of Object.entries(fields)) {

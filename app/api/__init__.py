@@ -8,6 +8,9 @@ def register_blueprints(app):
     from .heatmap import heatmap_bp
     from .ngo import ngo_bp
     from .health import health_bp
+    from .blockchain import blockchain_bp
+    from .fir import fir_bp
+    from .views import views_bp
 
     app.register_blueprint(sos_bp, url_prefix='/api/sos')
     app.register_blueprint(users_bp, url_prefix='/api/users')
@@ -16,4 +19,7 @@ def register_blueprints(app):
     app.register_blueprint(dashboard_bp, url_prefix='/api/dashboard')
     app.register_blueprint(heatmap_bp, url_prefix='/api/heatmap')
     app.register_blueprint(ngo_bp, url_prefix='/api/ngo')
+    app.register_blueprint(blockchain_bp, url_prefix='/api/blockchain')
+    app.register_blueprint(fir_bp, url_prefix='/api/fir')
     app.register_blueprint(health_bp)
+    app.register_blueprint(views_bp)

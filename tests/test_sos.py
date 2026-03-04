@@ -1,6 +1,3 @@
-import pytest
-
-
 def test_sos_webhook_missing_phone(client):
     """SOS webhook with no phone returns 400."""
     resp = client.post('/api/sos', json={})

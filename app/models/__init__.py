@@ -5,9 +5,11 @@ from .evidence import Evidence, EvidenceType
 from .ngo_partner import NgoPartner, OrganizationType
 from .abuse_flag import AbuseFlag, FlagType
 from .alert_log import AlertLog, AlertChannel, AlertStatus
+from .blockchain import EvidenceBlock, BlockchainAuditLog, BlockStatus
 
 __all__ = [
     'User', 'EmergencyContact', 'Incident', 'IncidentStatus', 'TriggerType',
     'Evidence', 'EvidenceType', 'NgoPartner', 'OrganizationType',
     'AbuseFlag', 'FlagType', 'AlertLog', 'AlertChannel', 'AlertStatus',
+    'EvidenceBlock', 'BlockchainAuditLog', 'BlockStatus',
 ]
