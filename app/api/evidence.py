@@ -52,7 +52,8 @@ def upload_evidence():
 
     try:
         # Sanitize filename to prevent path traversal
-        import os, re as _re
+        import os
+        import re as _re
         safe_filename = _re.sub(r'[^\w.\-]', '_', os.path.basename(file.filename or 'upload'))
         evidence = create_evidence_entry(
             incident_id=incident_id,
