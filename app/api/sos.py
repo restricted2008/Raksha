@@ -11,6 +11,7 @@ from ..services.alert_service import dispatch_alerts
 from ..services.abuse_detection_service import check_velocity, check_daily_volume
 from ..utils.validators import validate_phone
 from ..utils.decorators import validate_exotel_signature
+import hmac as hmac_mod
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +46,7 @@ def receive_sos():
         cell_tower_id = caller_info.get('cell_tower_id', '')
 
         if not validate_phone(phone):
-            logger.warning(f"Invalid phone number in SOS: {phone}")
+            logger.warning(f"Invalid phone number in SOS: {phone[-4:].rjust(len(phone), '*')}")
             return jsonify({'status': 'error', 'message': 'Invalid phone number'}), 400
 
         location_info = get_location_from_tower(cell_tower_id)
@@ -65,7 +66,7 @@ def receive_sos():
         db.session.commit()
 
         incident_id = incident.id
-        logger.info(f"SOS incident created: {incident_id} from phone: {phone}")
+        logger.info(f"SOS incident created: {incident_id} from phone: {phone[-4:].rjust(len(phone), '*')}")
 
         app = current_app._get_current_object()
         thread = threading.Thread(target=_process_sos_async, args=(app, incident_id, phone), daemon=True)
@@ -81,7 +82,14 @@ def receive_sos():
 @sos_bp.route('/kookoo', methods=['POST'])
 @limiter.limit("100/minute")
 def receive_sos_kookoo():
-    """KooKoo fallback webhook."""
+    """KooKoo fallback webhook with API key validation."""
+    # Validate KooKoo API key in request
+    from flask import current_app as _app
+    kookoo_key = _app.config.get('KOOKOO_API_KEY', '')
+    request_key = request.args.get('api_key', '') or request.form.get('api_key', '')
+    if kookoo_key and not hmac_mod.compare_digest(kookoo_key, request_key):
+        logger.warning("Invalid KooKoo webhook API key")
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
     try:
         data = request.form.to_dict() if request.form else request.get_json(silent=True) or {}
         caller_info = parse_kookoo(data)

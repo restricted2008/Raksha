@@ -59,7 +59,7 @@ def send_sms(phone: str, message: str) -> dict:
     """Send SMS via MSG91 with Textlocal fallback."""
     result = _send_via_msg91(phone, message)
     if not result['success']:
-        logger.warning(f"MSG91 failed for {phone}, trying Textlocal")
+        logger.warning(f"MSG91 failed for {phone[-4:].rjust(len(phone), '*')}, trying Textlocal")
         result = _send_via_textlocal(phone, message)
     return result
 

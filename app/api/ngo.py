@@ -5,6 +5,7 @@ from ..extensions import db, limiter
 from ..models import NgoPartner, AlertLog, AlertChannel
 from ..utils.validators import sanitize_input
 from ..utils.helpers import paginate_query
+from ..utils.decorators import admin_required
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ def register_partner():
 
 
 @ngo_bp.route('/partners/<partner_id>/verify', methods=['PUT'])
-@jwt_required()
+@admin_required
 def verify_partner(partner_id):
     """Verify NGO partner."""
     partner = NgoPartner.query.get(partner_id)

@@ -17,6 +17,27 @@ def require_jwt(fn):
     return wrapper
 
 
+def admin_required(fn):
+    """
+    Restrict endpoint to admin users only.
+    Checks is_admin flag on User model after JWT validation.
+    """
+    @wraps(fn)
+    @jwt_required()
+    def wrapper(*args, **kwargs):
+        from flask_jwt_extended import get_jwt_identity
+        from ..models import User
+        user_id = get_jwt_identity()
+        user = User.query.get(user_id)
+        if not user or not user.is_active:
+            return jsonify({'error': 'User not found'}), 404
+        if not getattr(user, 'is_admin', False):
+            logger.warning(f"Non-admin user {user_id} attempted admin action on {request.path}")
+            return jsonify({'error': 'Admin access required'}), 403
+        return fn(*args, **kwargs)
+    return wrapper
+
+
 def validate_exotel_signature(fn):
     """
     Validate Exotel HMAC-SHA256 webhook signature.

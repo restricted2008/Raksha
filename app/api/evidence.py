@@ -70,10 +70,15 @@ def upload_evidence():
 @evidence_bp.route('/<incident_id>', methods=['GET'])
 @jwt_required()
 def get_evidence(incident_id):
-    """Get all evidence for an incident."""
+    """Get all evidence for an incident (owner only)."""
     incident = Incident.query.get(incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
+
+    # Verify the requesting user owns this incident
+    user_id = get_jwt_identity()
+    if incident.user_id and incident.user_id != str(user_id):
+        return jsonify({'error': 'Access denied'}), 403
 
     evidence_list = Evidence.query.filter_by(incident_id=incident_id).all()
     return jsonify([e.to_dict() for e in evidence_list]), 200

@@ -57,7 +57,7 @@ class Incident(db.Model):
             'longitude': self.longitude,
             'status': self.status.value if self.status else None,
             'trigger_type': self.trigger_type.value if self.trigger_type else None,
-            'source_phone': self.source_phone,
+            'source_phone': (self.source_phone[-4:].rjust(len(self.source_phone), '*')) if self.source_phone else None,
             'is_test': self.is_test,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }

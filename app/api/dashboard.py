@@ -4,6 +4,7 @@ from flask_jwt_extended import jwt_required
 from ..extensions import db
 from ..models import Incident, AbuseFlag, User, IncidentStatus
 from ..utils.helpers import paginate_query
+from ..utils.decorators import admin_required
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ def get_incident(incident_id):
 
 
 @dashboard_bp.route('/incident/<incident_id>/status', methods=['PUT'])
-@jwt_required()
+@admin_required
 def update_incident_status(incident_id):
     """Update incident status."""
     incident = Incident.query.get(incident_id)
@@ -114,7 +115,7 @@ def list_abuse_flags():
 
 
 @dashboard_bp.route('/abuse-flags/<flag_id>/review', methods=['PUT'])
-@jwt_required()
+@admin_required
 def review_abuse_flag(flag_id):
     """Mark abuse flag as reviewed."""
     flag = AbuseFlag.query.get(flag_id)
@@ -122,7 +123,8 @@ def review_abuse_flag(flag_id):
         return jsonify({'error': 'Flag not found'}), 404
 
     data = request.get_json(silent=True) or {}
+    from ..utils.validators import sanitize_input
     flag.is_reviewed = True
-    flag.reviewer_notes = data.get('notes', '')
+    flag.reviewer_notes = sanitize_input(data.get('notes', ''), max_length=1000)
     db.session.commit()
     return jsonify(flag.to_dict()), 200

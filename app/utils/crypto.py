@@ -8,13 +8,17 @@ from cryptography.hazmat.backends import default_backend
 logger = logging.getLogger(__name__)
 
 
-def hash_aadhaar(aadhaar: str) -> str:
+def hash_aadhaar(aadhaar: str, salt: str = '') -> str:
     """
-    Compute SHA-256 hash of Aadhaar number.
+    Compute salted HMAC-SHA256 hash of Aadhaar number.
+    Uses ENCRYPTION_KEY as HMAC key to prevent rainbow table attacks.
     NEVER store the plaintext Aadhaar; only the hash.
     """
+    import hmac as _hmac
     cleaned = aadhaar.replace(' ', '').replace('-', '').strip()
-    return hashlib.sha256(cleaned.encode('utf-8')).hexdigest()
+    # Use salt or ENCRYPTION_KEY env var as HMAC key; fallback to static pepper
+    key = (salt or os.environ.get('ENCRYPTION_KEY', '') or 'raksha-aadhaar-pepper').encode('utf-8')
+    return _hmac.new(key, cleaned.encode('utf-8'), hashlib.sha256).hexdigest()
 
 
 def compute_sha256(data: bytes) -> str:
@@ -44,11 +48,18 @@ def encrypt_aes256(plaintext: bytes, key: bytes) -> tuple[bytes, bytes]:
 
 
 def decrypt_aes256(ciphertext: bytes, key: bytes, iv: bytes) -> bytes:
-    """Decrypt AES-256-CBC ciphertext."""
+    """Decrypt AES-256-CBC ciphertext with PKCS7 padding validation."""
     cipher = Cipher(algorithms.AES(key), modes.CBC(iv), backend=default_backend())
     decryptor = cipher.decryptor()
     padded = decryptor.update(ciphertext) + decryptor.finalize()
+    # Validate PKCS7 padding to prevent padding oracle attacks
+    if len(padded) == 0:
+        raise ValueError("Decrypted data is empty")
     pad_len = padded[-1]
+    if pad_len < 1 or pad_len > 16:
+        raise ValueError("Invalid PKCS7 padding length")
+    if padded[-pad_len:] != bytes([pad_len] * pad_len):
+        raise ValueError("Invalid PKCS7 padding bytes")
     return padded[:-pad_len]
 
 

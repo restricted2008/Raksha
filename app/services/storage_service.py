@@ -34,7 +34,11 @@ def _upload_to_s3(data: bytes, filename: str, content_type: str) -> str:
         region_name=region,
     )
     key = f"evidence/{filename}"
-    s3.put_object(Bucket=bucket, Key=key, Body=data, ContentType=content_type)
+    s3.put_object(
+        Bucket=bucket, Key=key, Body=data, ContentType=content_type,
+        ServerSideEncryption='AES256',  # Enable server-side encryption
+        ACL='private',  # Ensure evidence files are not publicly accessible
+    )
     return f"https://{bucket}.s3.{region}.amazonaws.com/{key}"
 
 
