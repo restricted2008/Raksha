@@ -7,39 +7,45 @@ logger = logging.getLogger(__name__)
 
 def upload_file(data: bytes, filename: str, content_type: str = 'application/octet-stream') -> str | None:
     """
-    Upload file to S3. Falls back to local storage if S3 is unavailable.
+    Upload file to Azure Blob Storage. Falls back to local storage if Azure is unavailable.
     Returns the file URL or local path.
     """
     try:
-        return _upload_to_s3(data, filename, content_type)
+        return _upload_to_azure(data, filename, content_type)
     except Exception as e:
-        logger.warning(f"S3 upload failed, using local fallback: {e}")
+        logger.warning(f"Azure Blob Storage upload failed, using local fallback: {e}")
         return _save_locally(data, filename)
 
 
-def _upload_to_s3(data: bytes, filename: str, content_type: str) -> str:
-    """Upload to AWS S3."""
-    import boto3
+def _upload_to_azure(data: bytes, filename: str, content_type: str) -> str:
+    """Upload to Azure Blob Storage."""
+    from azure.storage.blob import BlobServiceClient, ContentSettings
 
-    bucket = current_app.config.get('AWS_S3_BUCKET', '')
-    region = current_app.config.get('AWS_REGION', 'ap-south-1')
+    connection_string = current_app.config.get('AZURE_STORAGE_CONNECTION_STRING', '')
+    account_name = current_app.config.get('AZURE_STORAGE_ACCOUNT_NAME', '')
+    account_key = current_app.config.get('AZURE_STORAGE_ACCOUNT_KEY', '')
+    container = current_app.config.get('AZURE_STORAGE_CONTAINER', 'raksha-evidence')
 
-    if not bucket:
-        raise ValueError("S3 bucket not configured")
+    # Prefer connection string, fallback to account name + key
+    if connection_string:
+        blob_service_client = BlobServiceClient.from_connection_string(connection_string)
+    elif account_name and account_key:
+        blob_service_client = BlobServiceClient(
+            account_url=f"https://{account_name}.blob.core.windows.net",
+            credential=account_key
+        )
+    else:
+        raise ValueError("Azure Blob Storage not configured (need connection string or account name + key)")
 
-    s3 = boto3.client(
-        's3',
-        aws_access_key_id=current_app.config.get('AWS_ACCESS_KEY_ID'),
-        aws_secret_access_key=current_app.config.get('AWS_SECRET_ACCESS_KEY'),
-        region_name=region,
-    )
-    key = f"evidence/{filename}"
-    s3.put_object(
-        Bucket=bucket, Key=key, Body=data, ContentType=content_type,
-        ServerSideEncryption='AES256',  # Enable server-side encryption
-        ACL='private',  # Ensure evidence files are not publicly accessible
-    )
-    return f"https://{bucket}.s3.{region}.amazonaws.com/{key}"
+    blob_name = f"evidence/{filename}"
+    blob_client = blob_service_client.get_blob_client(container=container, blob=blob_name)
+    
+    # Upload with encryption (Microsoft-managed keys by default)
+    content_settings = ContentSettings(content_type=content_type)
+    blob_client.upload_blob(data, overwrite=True, content_settings=content_settings)
+    
+    # Return blob URL
+    return blob_client.url
 
 
 def _save_locally(data: bytes, filename: str) -> str:
@@ -58,7 +64,7 @@ def _save_locally(data: bytes, filename: str) -> str:
 
 
 def download_file(url: str) -> bytes:
-    """Download file from S3 or local path."""
+    """Download file from Azure Blob Storage or local path."""
     if url.startswith('local://'):
         path = url[8:]
         # Prevent path traversal: resolve and verify it's within upload dir
@@ -70,20 +76,31 @@ def download_file(url: str) -> bytes:
         with open(real_path, 'rb') as f:
             return f.read()
 
-    import boto3
+    from azure.storage.blob import BlobServiceClient
     import re
 
-    # Parse S3 URL
-    match = re.match(r'https://(.+?)\.s3\.(.+?)\.amazonaws\.com/(.+)', url)
+    # Parse Azure Blob Storage URL
+    # Format: https://{account}.blob.core.windows.net/{container}/{blob}
+    match = re.match(r'https://(.+?)\.blob\.core\.windows\.net/(.+?)/(.+)', url)
     if not match:
         raise ValueError(f"Unrecognized URL format: {url}")
 
-    bucket, region, key = match.group(1), match.group(2), match.group(3)
-    s3 = boto3.client(
-        's3',
-        aws_access_key_id=current_app.config.get('AWS_ACCESS_KEY_ID'),
-        aws_secret_access_key=current_app.config.get('AWS_SECRET_ACCESS_KEY'),
-        region_name=region,
-    )
-    resp = s3.get_object(Bucket=bucket, Key=key)
-    return resp['Body'].read()
+    account_name, container, blob_name = match.group(1), match.group(2), match.group(3)
+    
+    connection_string = current_app.config.get('AZURE_STORAGE_CONNECTION_STRING', '')
+    account_key = current_app.config.get('AZURE_STORAGE_ACCOUNT_KEY', '')
+
+    # Prefer connection string, fallback to account name + key
+    if connection_string:
+        blob_service_client = BlobServiceClient.from_connection_string(connection_string)
+    elif account_key:
+        blob_service_client = BlobServiceClient(
+            account_url=f"https://{account_name}.blob.core.windows.net",
+            credential=account_key
+        )
+    else:
+        raise ValueError("Azure Blob Storage credentials not configured")
+
+    blob_client = blob_service_client.get_blob_client(container=container, blob=blob_name)
+    download_stream = blob_client.download_blob()
+    return download_stream.readall()

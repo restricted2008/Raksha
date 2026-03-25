@@ -36,11 +36,11 @@ class Config:
     # KooKoo (fallback IVR)
     KOOKOO_API_KEY = os.environ.get('KOOKOO_API_KEY', '')
 
-    # AWS S3
-    AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID', '')
-    AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY', '')
-    AWS_S3_BUCKET = os.environ.get('AWS_S3_BUCKET', 'raksha-evidence-bucket')
-    AWS_REGION = os.environ.get('AWS_REGION', 'ap-south-1')
+    # Azure Blob Storage
+    AZURE_STORAGE_CONNECTION_STRING = os.environ.get('AZURE_STORAGE_CONNECTION_STRING', '')
+    AZURE_STORAGE_ACCOUNT_NAME = os.environ.get('AZURE_STORAGE_ACCOUNT_NAME', '')
+    AZURE_STORAGE_ACCOUNT_KEY = os.environ.get('AZURE_STORAGE_ACCOUNT_KEY', '')
+    AZURE_STORAGE_CONTAINER = os.environ.get('AZURE_STORAGE_CONTAINER', 'raksha-evidence')
 
     # Firebase
     FIREBASE_CREDENTIALS_PATH = os.environ.get('FIREBASE_CREDENTIALS_PATH', '')
