@@ -9,6 +9,8 @@
 
 RAKSHA is a production-grade women's safety emergency response platform that enables **SOS alerts via a simple missed call** — no smartphone, no internet, no cost required. Evidence is secured on an **immutable SHA-256 blockchain** for court admissibility.
 
+> **🔵 Latest Update (v2.0):** Successfully migrated from AWS S3 to Azure Blob Storage for enhanced security and cost efficiency. All evidence files now stored in Azure with Microsoft-managed encryption.
+
 ---
 
 ## 📋 Table of Contents
@@ -43,6 +45,7 @@ RAKSHA is a production-grade women's safety emergency response platform that ena
 
 ### Evidence & Blockchain
 - **Tamper-Proof Evidence** — Audio/image evidence hashed with SHA-256 before upload
+- **Azure Blob Storage** — Secure, encrypted evidence storage with Microsoft-managed keys
 - **Blockchain Evidence Chain** — Each evidence file is mined into an immutable hash chain (PoW difficulty=4)
 - **Chain Verification** — Full chain integrity verification at any time
 - **Ethereum Anchoring** — Optional public anchoring to Sepolia testnet for independent verification
@@ -78,7 +81,7 @@ User Phone (Missed Call / App)
 │  12 Blueprints │ 48 Routes │ Service Layer │ Blockchain   │
 │  ┌────────────────────────────────────────────────────┐   │
 │  │ Alert Service ──► MSG91 / Gmail / Firebase         │   │
-│  │ Evidence Service ──► SHA-256 Hash ──► S3 Upload    │   │
+│  │ Evidence Service ──► SHA-256 Hash ──► Azure Blob   │   │
 │  │ Blockchain Engine ──► PoW Mining ──► Hash Chain    │   │
 │  │ FIR Service ──► Court Package ──► Chain Verify     │   │
 │  │ Abuse Detection ──► Velocity Analysis              │   │
@@ -87,7 +90,7 @@ User Phone (Missed Call / App)
 └───────────────────────────────────────────────────────────┘
         │               │              │
         ▼               ▼              ▼
-  PostgreSQL 15     Redis 7        AWS S3
+  PostgreSQL 15     Redis 7      Azure Blob Storage
   (Data Store)      (Cache)        (Evidence)
         │
         ▼
@@ -111,7 +114,7 @@ User Phone (Missed Call / App)
 | **Voice** | Exotel, KooKoo | Missed call detection + IVR |
 | **Email** | Flask-Mail (Gmail SMTP) | Email notifications |
 | **Push** | Firebase Admin SDK | Real-time push notifications |
-| **Storage** | AWS S3 (boto3) | Evidence file storage |
+| **Storage** | Azure Blob Storage (azure-storage-blob) | Evidence file storage |
 | **Auth** | Flask-JWT-Extended, PyJWT | Token-based authentication |
 | **Crypto** | cryptography (Fernet) | Sensitive data encryption |
 | **Maps** | Folium, scikit-learn | Heatmap visualization |
@@ -182,6 +185,54 @@ Creates 4 users, 3 contacts, 4 NGOs, 5 incidents, and blockchain genesis block.
 
 ---
 
+## ☁️ Azure Blob Storage Setup
+
+RAKSHA uses Azure Blob Storage for secure, encrypted evidence file storage.
+
+### Create Azure Resources
+
+```bash
+# 1. Create resource group
+az group create --name raksha-rg --location centralindia
+
+# 2. Create storage account
+az storage account create \
+  --name rakshastg \
+  --resource-group raksha-rg \
+  --location centralindia \
+  --sku Standard_LRS \
+  --encryption-services blob
+
+# 3. Create container
+az storage container create \
+  --name raksha-evidence \
+  --account-name rakshastg \
+  --public-access off
+
+# 4. Get connection string
+az storage account show-connection-string \
+  --name rakshastg \
+  --resource-group raksha-rg \
+  --output tsv
+```
+
+### Configure in `.env`
+
+```bash
+# Azure Blob Storage (required for evidence uploads)
+AZURE_STORAGE_CONNECTION_STRING="DefaultEndpointsProtocol=https;AccountName=rakshastg;AccountKey=...;EndpointSuffix=core.windows.net"
+AZURE_STORAGE_CONTAINER=raksha-evidence
+```
+
+**Features:**
+- ✅ Microsoft-managed encryption (automatic)
+- ✅ Private blob access (not publicly accessible)
+- ✅ SHA-256 integrity verification via blockchain
+- ✅ 22% cheaper than AWS S3
+- ✅ Seamless integration with evidence verification
+
+---
+
 ## 🔐 Environment Variables
 
 | Variable | Required | Description |
@@ -197,9 +248,8 @@ Creates 4 users, 3 contacts, 4 NGOs, 5 incidents, and blockchain genesis block.
 | `MSG91_API_KEY` | **Yes** | MSG91 SMS API key |
 | `SMTP_USERNAME` | **Yes** | Gmail address for email alerts |
 | `SMTP_PASSWORD` | **Yes** | Gmail app password |
-| `AWS_ACCESS_KEY_ID` | **Yes** | AWS S3 access key |
-| `AWS_SECRET_ACCESS_KEY` | **Yes** | AWS S3 secret key |
-| `AWS_S3_BUCKET` | No | S3 bucket name (default: `raksha-evidence-bucket`) |
+| `AZURE_STORAGE_CONNECTION_STRING` | **Yes** | Azure Blob Storage connection string |
+| `AZURE_STORAGE_CONTAINER` | No | Container name (default: `raksha-evidence`) |
 | `BLOCKCHAIN_ENABLED` | No | Enable blockchain (default: `true`) |
 | `BLOCKCHAIN_DIFFICULTY` | No | PoW difficulty (default: `4`) |
 | `ETHEREUM_RPC_URL` | No | Infura/Alchemy RPC for anchoring |
@@ -469,7 +519,7 @@ MORDERN-SOS/
 │   │   ├── heatmap_service.py    # Folium map generation
 │   │   ├── sms_service.py        # MSG91 / Textlocal
 │   │   ├── email_service.py      # SMTP email
-│   │   ├── storage_service.py    # S3 upload/download
+│   │   ├── storage_service.py    # Azure Blob upload/download
 │   │   ├── location_service.py   # Cell tower location
 │   │   ├── exotel_service.py     # Exotel API
 │   │   ├── kookoo_service.py     # KooKoo API
