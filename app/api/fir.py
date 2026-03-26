@@ -19,16 +19,16 @@ def _check_incident_access(incident_id: str, user_id: str) -> tuple:
     """Check if user has access to incident. Returns (incident, error_response)."""
     if not validate_uuid(incident_id):
         return None, (jsonify({'error': 'Invalid incident ID format'}), 400)
-    
+
     incident = Incident.query.get(incident_id)
     if not incident:
         return None, (jsonify({'error': 'Incident not found'}), 404)
-    
+
     # Authorization: Only the incident owner can access FIR data
     if incident.user_id and incident.user_id != str(user_id):
         logger.warning(f"Unauthorized FIR access attempt: user={user_id} incident={incident_id}")
         return None, (jsonify({'error': 'Access denied'}), 403)
-    
+
     return incident, None
 
 
@@ -41,7 +41,7 @@ def compile_fir(incident_id):
     incident, error = _check_incident_access(incident_id, user_id)
     if error:
         return error
-    
+
     package = compile_fir_package(incident_id)
     if not package:
         return jsonify({'error': 'Failed to compile FIR package'}), 500
@@ -57,7 +57,7 @@ def verify_fir_evidence(incident_id):
     incident, error = _check_incident_access(incident_id, user_id)
     if error:
         return error
-    
+
     from ..services.blockchain_service import BlockchainService
     from ..models import Evidence
 

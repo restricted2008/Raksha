@@ -68,7 +68,7 @@ def update_contact(contact_id):
     """Update emergency contact."""
     if not validate_uuid(contact_id):
         return jsonify({'error': 'Invalid contact ID format'}), 400
-    
+
     user_id = get_jwt_identity()
     contact = EmergencyContact.query.filter_by(id=contact_id, user_id=user_id).first()
     if not contact:
@@ -102,7 +102,7 @@ def delete_contact(contact_id):
     """Remove emergency contact."""
     if not validate_uuid(contact_id):
         return jsonify({'error': 'Invalid contact ID format'}), 400
-    
+
     user_id = get_jwt_identity()
     contact = EmergencyContact.query.filter_by(id=contact_id, user_id=user_id).first()
     if not contact:

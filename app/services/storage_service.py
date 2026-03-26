@@ -39,11 +39,11 @@ def _upload_to_azure(data: bytes, filename: str, content_type: str) -> str:
 
     blob_name = f"evidence/{filename}"
     blob_client = blob_service_client.get_blob_client(container=container, blob=blob_name)
-    
+
     # Upload with encryption (Microsoft-managed keys by default)
     content_settings = ContentSettings(content_type=content_type)
     blob_client.upload_blob(data, overwrite=True, content_settings=content_settings)
-    
+
     # Return blob URL
     return blob_client.url
 
@@ -86,7 +86,7 @@ def download_file(url: str) -> bytes:
         raise ValueError(f"Unrecognized URL format: {url}")
 
     account_name, container, blob_name = match.group(1), match.group(2), match.group(3)
-    
+
     connection_string = current_app.config.get('AZURE_STORAGE_CONNECTION_STRING', '')
     account_key = current_app.config.get('AZURE_STORAGE_ACCOUNT_KEY', '')
 

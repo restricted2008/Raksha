@@ -65,17 +65,17 @@ def list_incidents():
     page, per_page, error = _validate_pagination(request.args)
     if error:
         return error
-    
+
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
     status = request.args.get('status')
 
     query = Incident.query.order_by(Incident.created_at.desc())
-    
+
     # Non-admin users can only see their own incidents
     if not user or not getattr(user, 'is_admin', False):
         query = query.filter_by(user_id=str(user_id))
-    
+
     if status:
         try:
             status_enum = IncidentStatus(status)
@@ -93,7 +93,7 @@ def get_incident(incident_id):
     """Get detailed incident information (owner or admin only)."""
     if not validate_uuid(incident_id):
         return jsonify({'error': 'Invalid incident ID format'}), 400
-    
+
     incident = Incident.query.get(incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
@@ -103,7 +103,7 @@ def get_incident(incident_id):
     user = User.query.get(user_id)
     is_admin = user and getattr(user, 'is_admin', False)
     is_owner = incident.user_id and incident.user_id == str(user_id)
-    
+
     if not is_admin and not is_owner:
         logger.warning(f"Unauthorized incident access attempt: user={user_id} incident={incident_id}")
         return jsonify({'error': 'Access denied'}), 403
@@ -123,7 +123,7 @@ def update_incident_status(incident_id):
     """Update incident status (admin only)."""
     if not validate_uuid(incident_id):
         return jsonify({'error': 'Invalid incident ID format'}), 400
-    
+
     incident = Incident.query.get(incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
@@ -150,7 +150,7 @@ def list_abuse_flags():
     page, per_page, error = _validate_pagination(request.args)
     if error:
         return error
-    
+
     reviewed = request.args.get('reviewed')
 
     query = AbuseFlag.query.order_by(AbuseFlag.last_seen.desc())
@@ -167,7 +167,7 @@ def review_abuse_flag(flag_id):
     """Mark abuse flag as reviewed (admin only)."""
     if not validate_uuid(flag_id):
         return jsonify({'error': 'Invalid flag ID format'}), 400
-    
+
     flag = AbuseFlag.query.get(flag_id)
     if not flag:
         return jsonify({'error': 'Flag not found'}), 404

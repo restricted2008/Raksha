@@ -76,7 +76,7 @@ def verify_evidence(evidence_id):
     """Verify evidence against blockchain record."""
     if not validate_uuid(evidence_id):
         return jsonify({'error': 'Invalid evidence ID format'}), 400
-    
+
     data = request.get_json(silent=True) or {}
     current_hash = data.get('hash', '')
 
@@ -98,7 +98,7 @@ def get_incident_chain(incident_id):
     """Get all blockchain records for an incident."""
     if not validate_uuid(incident_id):
         return jsonify({'error': 'Invalid incident ID format'}), 400
-    
+
     chain = BlockchainService.get_evidence_chain(incident_id)
     return jsonify({
         'incident_id': incident_id,

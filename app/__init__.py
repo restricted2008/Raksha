@@ -25,7 +25,7 @@ def create_app(config_name=None):
     migrate.init_app(app, db)
     jwt.init_app(app)
     limiter.init_app(app)
-    
+
     # SECURITY: CORS must never default to wildcard in production
     cors_origins = app.config.get('CORS_ORIGINS', [])
     if not cors_origins or cors_origins == ['*'] or '*' in cors_origins:

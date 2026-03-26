@@ -32,13 +32,13 @@ def _get_otp_key(phone: str) -> str:
 def generate_and_send_otp(phone: str) -> dict:
     """Generate a 6-digit OTP and send it via SMS. Uses Redis with TTL for storage."""
     otp = ''.join([str(secrets.randbelow(10)) for _ in range(6)])
-    
+
     otp_data = {
         'otp': otp,
         'created_at': time.time(),
         'attempts': 0,
     }
-    
+
     redis_client = _get_redis_client()
     if redis_client:
         try:
@@ -50,11 +50,11 @@ def generate_and_send_otp(phone: str) -> dict:
     else:
         logger.error("Redis not available for OTP storage - OTP functionality disabled")
         return {'success': False, 'message': 'OTP service unavailable'}
-    
+
     result = send_sms(phone, f"[RAKSHA] Your OTP is {otp}. Valid for 5 minutes. Do not share.")
     if result['success']:
         return {'success': True, 'message': 'OTP sent'}
-    
+
     # Clean up OTP if SMS failed
     if redis_client:
         try:
@@ -73,15 +73,15 @@ def verify_otp_code(phone: str, otp: str) -> bool:
     if not redis_client:
         logger.error("Redis not available for OTP verification")
         return False
-    
+
     try:
         key = _get_otp_key(phone)
         data = redis_client.get(key)
         if not data:
             return False
-        
+
         entry = json.loads(data)
-        
+
         # Check expiry (Redis TTL handles this, but double-check)
         if time.time() - entry['created_at'] > OTP_EXPIRY_SECONDS:
             redis_client.delete(key)
@@ -92,7 +92,7 @@ def verify_otp_code(phone: str, otp: str) -> bool:
         if entry['attempts'] > OTP_MAX_ATTEMPTS:
             redis_client.delete(key)
             return False
-        
+
         # Update attempt count
         remaining_ttl = redis_client.ttl(key)
         if remaining_ttl > 0:
