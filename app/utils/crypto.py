@@ -13,12 +13,16 @@ def hash_aadhaar(aadhaar: str, salt: str = '') -> str:
     Compute salted HMAC-SHA256 hash of Aadhaar number.
     Uses ENCRYPTION_KEY as HMAC key to prevent rainbow table attacks.
     NEVER store the plaintext Aadhaar; only the hash.
+    SECURITY: Requires ENCRYPTION_KEY to be set - no fallback to prevent weak security.
     """
     import hmac as _hmac
     cleaned = aadhaar.replace(' ', '').replace('-', '').strip()
-    # Use salt or ENCRYPTION_KEY env var as HMAC key; fallback to static pepper
-    key = (salt or os.environ.get('ENCRYPTION_KEY', '') or 'raksha-aadhaar-pepper').encode('utf-8')
-    return _hmac.new(key, cleaned.encode('utf-8'), hashlib.sha256).hexdigest()
+    # Use salt or ENCRYPTION_KEY env var as HMAC key; NEVER use a static fallback
+    key = salt or os.environ.get('ENCRYPTION_KEY', '')
+    if not key:
+        logger.error("ENCRYPTION_KEY not configured - Aadhaar hashing disabled for security")
+        raise ValueError("ENCRYPTION_KEY must be configured for Aadhaar hashing")
+    return _hmac.new(key.encode('utf-8'), cleaned.encode('utf-8'), hashlib.sha256).hexdigest()
 
 
 def compute_sha256(data: bytes) -> str:

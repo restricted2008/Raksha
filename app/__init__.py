@@ -25,7 +25,17 @@ def create_app(config_name=None):
     migrate.init_app(app, db)
     jwt.init_app(app)
     limiter.init_app(app)
-    cors.init_app(app, resources={r"/api/*": {"origins": app.config.get('CORS_ORIGINS', '*')}})
+    
+    # SECURITY: CORS must never default to wildcard in production
+    cors_origins = app.config.get('CORS_ORIGINS', [])
+    if not cors_origins or cors_origins == ['*'] or '*' in cors_origins:
+        if app.config.get('FLASK_ENV') == 'production':
+            app.logger.error("CRITICAL: CORS_ORIGINS not properly configured for production")
+            cors_origins = []  # Deny all cross-origin requests
+        else:
+            app.logger.warning("CORS_ORIGINS not configured - using restrictive default for development")
+            cors_origins = ['http://localhost:3000', 'http://127.0.0.1:3000']
+    cors.init_app(app, resources={r"/api/*": {"origins": cors_origins}})
     mail.init_app(app)
 
     # Register blueprints

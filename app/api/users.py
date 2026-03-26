@@ -36,7 +36,11 @@ def register_user():
     if aadhaar:
         if not validate_aadhaar_format(aadhaar):
             return jsonify({'error': 'Invalid Aadhaar format (must be 12 digits)'}), 400
-        aadhaar_hash = hash_aadhaar(aadhaar)
+        try:
+            aadhaar_hash = hash_aadhaar(aadhaar)
+        except ValueError as e:
+            logger.error(f"Aadhaar hashing failed: {e}")
+            return jsonify({'error': 'Aadhaar verification service unavailable'}), 503
 
     user = User(name=name, phone=phone, aadhaar_hash=aadhaar_hash)
     db.session.add(user)

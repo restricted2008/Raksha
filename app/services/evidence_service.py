@@ -30,7 +30,7 @@ def create_evidence_entry(
     except ValueError:
         ev_type = EvidenceType.AUDIO
 
-    # Upload to S3 (or local fallback)
+    # Upload to Azure Blob Storage (or local fallback)
     file_url = upload_file(
         data=file_data,
         filename=f"{incident_id}/{sha256[:8]}_{filename}",

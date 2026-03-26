@@ -23,8 +23,9 @@ The victim dials a free virtual number (Exotel/KooKoo). The call is auto-rejecte
 
 ### Evidence Layer
 - SHA-256 hash computed BEFORE upload
-- Files stored in AWS S3 (encrypted)
+- Files stored in Azure Blob Storage (Microsoft-managed encryption)
 - Hash stored in DB for court admissibility
+- Blockchain evidence chain for tamper-proof verification
 
 ### Privacy
 - Aadhaar numbers: SHA-256 hash only, NEVER stored
@@ -42,6 +43,7 @@ The victim dials a free virtual number (Exotel/KooKoo). The call is auto-rejecte
 - **DB**: PostgreSQL 15 (SQLite for dev)
 - **Cache**: Redis 7
 - **SMS**: MSG91 → Textlocal
-- **Storage**: AWS S3
+- **Storage**: Azure Blob Storage
+- **Blockchain**: SHA-256 hash chain with optional Ethereum anchoring
 - **Maps**: Folium HeatMap
 - **Container**: Docker + Nginx

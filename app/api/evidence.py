@@ -4,6 +4,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..extensions import limiter
 from ..models import Evidence, Incident
 from ..services.evidence_service import create_evidence_entry, verify_evidence_integrity
+from ..utils.validators import validate_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,9 @@ def upload_evidence():
     incident_id = request.form.get('incident_id') or (request.get_json(silent=True) or {}).get('incident_id')
     if not incident_id:
         return jsonify({'error': 'incident_id required'}), 400
+
+    if not validate_uuid(incident_id):
+        return jsonify({'error': 'Invalid incident ID format'}), 400
 
     incident = Incident.query.get(incident_id)
     if not incident:
@@ -72,6 +76,9 @@ def upload_evidence():
 @jwt_required()
 def get_evidence(incident_id):
     """Get all evidence for an incident (owner only)."""
+    if not validate_uuid(incident_id):
+        return jsonify({'error': 'Invalid incident ID format'}), 400
+
     incident = Incident.query.get(incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
@@ -89,6 +96,9 @@ def get_evidence(incident_id):
 @jwt_required()
 def verify_evidence(evidence_id):
     """Verify evidence integrity by checking SHA-256 hash."""
+    if not validate_uuid(evidence_id):
+        return jsonify({'error': 'Invalid evidence ID format'}), 400
+
     result = verify_evidence_integrity(evidence_id)
     if result is None:
         return jsonify({'error': 'Evidence not found'}), 404

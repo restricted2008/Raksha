@@ -42,6 +42,7 @@ def validate_exotel_signature(fn):
     """
     Validate Exotel HMAC-SHA256 webhook signature.
     Exotel signs requests with HMAC-SHA256 using the API token.
+    SECURITY: In production, EXOTEL_TOKEN MUST be configured.
     """
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -49,8 +50,11 @@ def validate_exotel_signature(fn):
         token = current_app.config.get('EXOTEL_TOKEN', '')
 
         if not token:
-            # In production, token must be configured; skip validation in dev only
-            logger.debug("Exotel token not configured, skipping signature validation")
+            # SECURITY WARNING: In production, token MUST be configured
+            if current_app.config.get('FLASK_ENV') == 'production':
+                logger.error("CRITICAL: EXOTEL_TOKEN not configured in production - rejecting request")
+                return jsonify({'error': 'Webhook authentication not configured'}), 503
+            logger.warning("EXOTEL_TOKEN not configured - signature validation skipped (dev mode only)")
             return fn(*args, **kwargs)
 
         if not signature:

@@ -4,12 +4,13 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://python.org)
 [![Flask 3.0](https://img.shields.io/badge/flask-3.0-green.svg)](https://flask.palletsprojects.com)
-[![Tests](https://img.shields.io/badge/tests-42%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-43%20passed-brightgreen.svg)]()
+[![Security](https://img.shields.io/badge/security-audited-green.svg)]()
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)]()
 
 RAKSHA is a production-grade women's safety emergency response platform that enables **SOS alerts via a simple missed call** — no smartphone, no internet, no cost required. Evidence is secured on an **immutable SHA-256 blockchain** for court admissibility.
 
-> **🔵 Latest Update (v2.0):** Successfully migrated from AWS S3 to Azure Blob Storage for enhanced security and cost efficiency. All evidence files now stored in Azure with Microsoft-managed encryption.
+> **🔵 Latest Update (v2.1):** Security audit complete with 11 vulnerabilities fixed. Production-hardened with mandatory encryption keys, Redis-backed OTP, strict CORS, and enhanced authorization controls.
 
 ---
 
@@ -22,6 +23,7 @@ RAKSHA is a production-grade women's safety emergency response platform that ena
 - [Environment Variables](#-environment-variables)
 - [API Reference](#-api-reference)
 - [Blockchain](#-blockchain-evidence-chain)
+- [Security](#-security)
 - [Production Deployment](#-production-deployment)
 - [Testing](#-testing)
 - [Project Structure](#-project-structure)
@@ -58,10 +60,14 @@ RAKSHA is a production-grade women's safety emergency response platform that ena
 
 ### Security
 - **JWT Authentication** — Stateless token-based auth with configurable expiry
-- **Aadhaar Verification** — UIDAI integration for user identity verification
-- **AES Encryption** — Fernet-based encryption for sensitive data at rest
+- **Aadhaar Verification** — UIDAI integration for user identity verification (HMAC-SHA256 hashed, never stored)
+- **AES-256 Encryption** — Evidence encrypted at rest with mandatory encryption keys
 - **Rate Limiting** — Redis-backed per-endpoint rate limiting
-- **HMAC Webhook Validation** — Exotel webhook signatures verified with SHA-256 HMAC
+- **HMAC Webhook Validation** — Exotel/KooKoo webhook signatures verified with SHA-256 HMAC
+- **Redis-backed OTP** — Secure OTP storage with TTL expiry (no in-memory storage)
+- **Strict CORS** — Production rejects requests if CORS not properly configured
+- **Authorization Controls** — User-scoped data access with admin-only sensitive endpoints
+- **UUID Validation** — All ID parameters validated to prevent injection attacks
 
 ---
 
@@ -405,6 +411,60 @@ curl -X POST -H "Authorization: Bearer $TOKEN" \
 
 ---
 
+## 🔒 Security
+
+### Security Audit (v2.1)
+
+RAKSHA has undergone a comprehensive security audit with **11 vulnerabilities identified and fixed**:
+
+#### Critical Fixes
+| Issue | Risk | Fix |
+|-------|------|-----|
+| In-memory OTP storage | Data loss on restart, no TTL | Redis-backed storage with 5-min TTL |
+| Missing FIR authorization | Users could access others' FIR data | Owner verification on all FIR endpoints |
+| Static HMAC fallback pepper | Weak Aadhaar hashing | `ENCRYPTION_KEY` now required (no fallback) |
+
+#### High Severity Fixes
+| Issue | Risk | Fix |
+|-------|------|-----|
+| Dashboard exposes all incidents | Privacy breach | Non-admin users only see their own incidents |
+| CORS wildcard fallback | Cross-origin attacks | Production rejects if `CORS_ORIGINS` not set |
+| Exotel signature bypass | Unauthenticated webhooks | Production rejects if `EXOTEL_TOKEN` not set |
+| Abuse flags visible to all | Sensitive data exposure | Changed to admin-only endpoint |
+| Missing UUID validation | SQL errors / injection | All ID params validated |
+
+#### Medium Severity Fixes
+| Issue | Fix |
+|-------|-----|
+| NGO registration spam | Rate limit reduced to 5/min |
+| Inconsistent pagination | Max 100 items enforced |
+
+### Production Security Checklist
+
+Before deploying to production, ensure these are configured:
+
+```bash
+# Required - App will fail/reject requests without these
+ENCRYPTION_KEY=<32-byte-base64-key>     # Aadhaar hashing (REQUIRED)
+EXOTEL_TOKEN=<your-token>               # Webhook auth (REQUIRED in prod)
+CORS_ORIGINS=https://yourdomain.com     # No wildcards allowed
+REDIS_URL=redis://:password@host:6379   # OTP + rate limiting
+JWT_SECRET_KEY=<64-char-hex>            # Token signing
+SECRET_KEY=<64-char-hex>                # Flask sessions
+```
+
+### Security Features
+
+- **No plaintext Aadhaar** — Only HMAC-SHA256 hash stored
+- **Evidence integrity** — SHA-256 hash computed before upload, verified via blockchain
+- **Tamper detection** — Full blockchain verification catches any modified evidence
+- **Constant-time comparisons** — OTP and signature verification use `hmac.compare_digest()`
+- **Path traversal protection** — Filename sanitization on uploads
+- **Rate limiting** — Redis-backed limits on all endpoints
+- **Secure cookies** — `HttpOnly`, `Secure`, `SameSite=Lax` in production
+
+---
+
 ## 🐳 Production Deployment
 
 ### Docker Compose (5 containers)
@@ -450,7 +510,7 @@ curl https://your-domain.com/health
 ## 🧪 Testing
 
 ```bash
-# Run all 42 tests
+# Run all 43 tests
 python -m pytest tests/ -v
 
 # Run specific test file
@@ -466,7 +526,7 @@ python -m black --check app/
 python -m pytest tests/ --cov=app --cov-report=term-missing
 ```
 
-### Test Suite (42 tests)
+### Test Suite (43 tests)
 
 | File | Tests | Covers |
 |------|-------|--------|
@@ -474,7 +534,7 @@ python -m pytest tests/ --cov=app --cov-report=term-missing
 | `test_users.py` | 6 | Registration, profile, auth |
 | `test_contacts.py` | 4 | CRUD, validation, auth |
 | `test_sos.py` | 4 | Webhook, validation, status |
-| `test_crypto.py` | 4 | SHA-256, Fernet encrypt/decrypt |
+| `test_crypto.py` | 5 | SHA-256, AES encrypt/decrypt, key requirements |
 | `test_validators.py` | 5 | Phone, Aadhaar, sanitization |
 | `test_abuse_detection.py` | 2 | Velocity analysis |
 | `test_health.py` | 1 | Health endpoint |
@@ -527,11 +587,11 @@ MORDERN-SOS/
 │   ├── templates/dashboard/      # Jinja2 HTML templates
 │   ├── static/                   # CSS + JS assets
 │   └── utils/
-│       ├── crypto.py             # SHA-256, Fernet helpers
+│       ├── crypto.py             # SHA-256, AES-256 helpers
 │       ├── decorators.py         # @admin_required, @validate_exotel
 │       ├── helpers.py            # Pagination, SMS formatting
-│       └── validators.py         # Phone, Aadhaar validation
-├── tests/                        # 42 pytest tests
+│       └── validators.py         # Phone, Aadhaar, UUID validation
+├── tests/                        # 43 pytest tests
 ├── scripts/seed_db.py            # Database seeder
 ├── config.py                     # Multi-env configuration
 ├── wsgi.py                       # WSGI entry point

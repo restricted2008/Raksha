@@ -3,7 +3,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..extensions import db, limiter
 from ..models import EmergencyContact
-from ..utils.validators import validate_phone, sanitize_input
+from ..utils.validators import validate_phone, sanitize_input, validate_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,9 @@ def add_contact():
 @jwt_required()
 def update_contact(contact_id):
     """Update emergency contact."""
+    if not validate_uuid(contact_id):
+        return jsonify({'error': 'Invalid contact ID format'}), 400
+    
     user_id = get_jwt_identity()
     contact = EmergencyContact.query.filter_by(id=contact_id, user_id=user_id).first()
     if not contact:
@@ -97,6 +100,9 @@ def update_contact(contact_id):
 @jwt_required()
 def delete_contact(contact_id):
     """Remove emergency contact."""
+    if not validate_uuid(contact_id):
+        return jsonify({'error': 'Invalid contact ID format'}), 400
+    
     user_id = get_jwt_identity()
     contact = EmergencyContact.query.filter_by(id=contact_id, user_id=user_id).first()
     if not contact:

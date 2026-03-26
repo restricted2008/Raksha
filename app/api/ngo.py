@@ -3,7 +3,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required
 from ..extensions import db, limiter
 from ..models import NgoPartner, AlertLog, AlertChannel
-from ..utils.validators import sanitize_input
+from ..utils.validators import sanitize_input, validate_uuid
 from ..utils.helpers import paginate_query
 from ..utils.decorators import admin_required
 
@@ -22,9 +22,9 @@ def list_partners():
 
 @ngo_bp.route('/partners', methods=['POST'])
 @jwt_required()
-@limiter.limit("10/minute")
+@limiter.limit("5/minute")
 def register_partner():
-    """Register new NGO partner."""
+    """Register new NGO partner (rate limited to prevent spam)."""
     data = request.get_json(silent=True) or {}
     name = sanitize_input(data.get('name', ''))
     email = data.get('email', '').strip().lower()
@@ -59,7 +59,10 @@ def register_partner():
 @ngo_bp.route('/partners/<partner_id>/verify', methods=['PUT'])
 @admin_required
 def verify_partner(partner_id):
-    """Verify NGO partner."""
+    """Verify NGO partner (admin only)."""
+    if not validate_uuid(partner_id):
+        return jsonify({'error': 'Invalid partner ID format'}), 400
+    
     partner = NgoPartner.query.get(partner_id)
     if not partner:
         return jsonify({'error': 'Partner not found'}), 404
@@ -75,6 +78,11 @@ def get_ngo_alerts():
     try:
         page = int(request.args.get('page', 1))
         per_page = int(request.args.get('per_page', 20))
+        if page < 1:
+            page = 1
+        if per_page < 1:
+            per_page = 20
+        per_page = min(per_page, 100)  # Cap at 100
     except (ValueError, TypeError):
         return jsonify({'error': 'Invalid pagination parameters'}), 400
     query = AlertLog.query.filter_by(channel=AlertChannel.EMAIL).order_by(AlertLog.created_at.desc())

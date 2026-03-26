@@ -1,28 +1,66 @@
 import logging
 import secrets
 import time
+import json
 import requests
 from flask import current_app
 
 logger = logging.getLogger(__name__)
 
-# In-memory OTP store (production: use Redis with TTL)
-_otp_store: dict[str, dict] = {}
 OTP_EXPIRY_SECONDS = 300  # 5 minutes
 OTP_MAX_ATTEMPTS = 3
+OTP_REDIS_PREFIX = 'raksha:otp:'
+
+
+def _get_redis_client():
+    """Get Redis client for OTP storage. Returns None if unavailable."""
+    try:
+        import redis
+        redis_url = current_app.config.get('REDIS_URL', '')
+        if redis_url:
+            return redis.from_url(redis_url, decode_responses=True)
+    except Exception as e:
+        logger.warning(f"Redis unavailable for OTP storage: {e}")
+    return None
+
+
+def _get_otp_key(phone: str) -> str:
+    """Generate Redis key for OTP storage."""
+    return f"{OTP_REDIS_PREFIX}{phone}"
 
 
 def generate_and_send_otp(phone: str) -> dict:
-    """Generate a 6-digit OTP and send it via SMS."""
+    """Generate a 6-digit OTP and send it via SMS. Uses Redis with TTL for storage."""
     otp = ''.join([str(secrets.randbelow(10)) for _ in range(6)])
-    _otp_store[phone] = {
+    
+    otp_data = {
         'otp': otp,
         'created_at': time.time(),
         'attempts': 0,
     }
+    
+    redis_client = _get_redis_client()
+    if redis_client:
+        try:
+            key = _get_otp_key(phone)
+            redis_client.setex(key, OTP_EXPIRY_SECONDS, json.dumps(otp_data))
+        except Exception as e:
+            logger.error(f"Failed to store OTP in Redis: {e}")
+            return {'success': False, 'message': 'Failed to generate OTP'}
+    else:
+        logger.error("Redis not available for OTP storage - OTP functionality disabled")
+        return {'success': False, 'message': 'OTP service unavailable'}
+    
     result = send_sms(phone, f"[RAKSHA] Your OTP is {otp}. Valid for 5 minutes. Do not share.")
     if result['success']:
         return {'success': True, 'message': 'OTP sent'}
+    
+    # Clean up OTP if SMS failed
+    if redis_client:
+        try:
+            redis_client.delete(_get_otp_key(phone))
+        except Exception:
+            pass
     return {'success': False, 'message': 'Failed to send OTP'}
 
 
@@ -31,28 +69,45 @@ def verify_otp_code(phone: str, otp: str) -> bool:
     if not otp or not otp.isdigit() or len(otp) != 6:
         return False
 
-    entry = _otp_store.get(phone)
-    if not entry:
+    redis_client = _get_redis_client()
+    if not redis_client:
+        logger.error("Redis not available for OTP verification")
         return False
+    
+    try:
+        key = _get_otp_key(phone)
+        data = redis_client.get(key)
+        if not data:
+            return False
+        
+        entry = json.loads(data)
+        
+        # Check expiry (Redis TTL handles this, but double-check)
+        if time.time() - entry['created_at'] > OTP_EXPIRY_SECONDS:
+            redis_client.delete(key)
+            return False
 
-    # Check expiry
-    if time.time() - entry['created_at'] > OTP_EXPIRY_SECONDS:
-        del _otp_store[phone]
+        # Check max attempts
+        entry['attempts'] += 1
+        if entry['attempts'] > OTP_MAX_ATTEMPTS:
+            redis_client.delete(key)
+            return False
+        
+        # Update attempt count
+        remaining_ttl = redis_client.ttl(key)
+        if remaining_ttl > 0:
+            redis_client.setex(key, remaining_ttl, json.dumps(entry))
+
+        # Constant-time comparison
+        import hmac as _hmac
+        if _hmac.compare_digest(entry['otp'], otp):
+            redis_client.delete(key)  # One-time use
+            return True
+
         return False
-
-    # Check max attempts
-    entry['attempts'] += 1
-    if entry['attempts'] > OTP_MAX_ATTEMPTS:
-        del _otp_store[phone]
+    except Exception as e:
+        logger.error(f"OTP verification error: {e}")
         return False
-
-    # Constant-time comparison
-    import hmac as _hmac
-    if _hmac.compare_digest(entry['otp'], otp):
-        del _otp_store[phone]  # One-time use
-        return True
-
-    return False
 
 
 def send_sms(phone: str, message: str) -> dict:

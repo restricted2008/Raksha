@@ -1,10 +1,11 @@
 import logging
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..extensions import db
 from ..models import Incident, AbuseFlag, User, IncidentStatus
 from ..utils.helpers import paginate_query
 from ..utils.decorators import admin_required
+from ..utils.validators import validate_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -42,18 +43,39 @@ def _get_chain_length():
         return 0
 
 
+def _validate_pagination(args) -> tuple:
+    """Validate and extract pagination params. Returns (page, per_page, error_response)."""
+    try:
+        page = int(args.get('page', 1))
+        per_page = int(args.get('per_page', 20))
+        if page < 1:
+            page = 1
+        if per_page < 1:
+            per_page = 20
+        per_page = min(per_page, 100)  # Cap at 100
+        return page, per_page, None
+    except (ValueError, TypeError):
+        return None, None, (jsonify({'error': 'Invalid pagination parameters'}), 400)
+
+
 @dashboard_bp.route('/incidents', methods=['GET'])
 @jwt_required()
 def list_incidents():
-    """List incidents with filters and pagination."""
-    try:
-        page = int(request.args.get('page', 1))
-        per_page = int(request.args.get('per_page', 20))
-    except (ValueError, TypeError):
-        return jsonify({'error': 'Invalid pagination parameters'}), 400
+    """List incidents with filters and pagination. Non-admin users only see their own."""
+    page, per_page, error = _validate_pagination(request.args)
+    if error:
+        return error
+    
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
     status = request.args.get('status')
 
     query = Incident.query.order_by(Incident.created_at.desc())
+    
+    # Non-admin users can only see their own incidents
+    if not user or not getattr(user, 'is_admin', False):
+        query = query.filter_by(user_id=str(user_id))
+    
     if status:
         try:
             status_enum = IncidentStatus(status)
@@ -68,10 +90,23 @@ def list_incidents():
 @dashboard_bp.route('/incident/<incident_id>', methods=['GET'])
 @jwt_required()
 def get_incident(incident_id):
-    """Get detailed incident information."""
+    """Get detailed incident information (owner or admin only)."""
+    if not validate_uuid(incident_id):
+        return jsonify({'error': 'Invalid incident ID format'}), 400
+    
     incident = Incident.query.get(incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
+
+    # Authorization check: owner or admin only
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+    is_admin = user and getattr(user, 'is_admin', False)
+    is_owner = incident.user_id and incident.user_id == str(user_id)
+    
+    if not is_admin and not is_owner:
+        logger.warning(f"Unauthorized incident access attempt: user={user_id} incident={incident_id}")
+        return jsonify({'error': 'Access denied'}), 403
 
     data = incident.to_dict()
     data['evidence'] = [e.to_dict() for e in incident.evidence]
@@ -85,7 +120,10 @@ def get_incident(incident_id):
 @dashboard_bp.route('/incident/<incident_id>/status', methods=['PUT'])
 @admin_required
 def update_incident_status(incident_id):
-    """Update incident status."""
+    """Update incident status (admin only)."""
+    if not validate_uuid(incident_id):
+        return jsonify({'error': 'Invalid incident ID format'}), 400
+    
     incident = Incident.query.get(incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
@@ -106,14 +144,13 @@ def update_incident_status(incident_id):
 
 
 @dashboard_bp.route('/abuse-flags', methods=['GET'])
-@jwt_required()
+@admin_required
 def list_abuse_flags():
-    """List abuse flags for human review."""
-    try:
-        page = int(request.args.get('page', 1))
-        per_page = int(request.args.get('per_page', 20))
-    except (ValueError, TypeError):
-        return jsonify({'error': 'Invalid pagination parameters'}), 400
+    """List abuse flags for human review (admin only)."""
+    page, per_page, error = _validate_pagination(request.args)
+    if error:
+        return error
+    
     reviewed = request.args.get('reviewed')
 
     query = AbuseFlag.query.order_by(AbuseFlag.last_seen.desc())
@@ -127,7 +164,10 @@ def list_abuse_flags():
 @dashboard_bp.route('/abuse-flags/<flag_id>/review', methods=['PUT'])
 @admin_required
 def review_abuse_flag(flag_id):
-    """Mark abuse flag as reviewed."""
+    """Mark abuse flag as reviewed (admin only)."""
+    if not validate_uuid(flag_id):
+        return jsonify({'error': 'Invalid flag ID format'}), 400
+    
     flag = AbuseFlag.query.get(flag_id)
     if not flag:
         return jsonify({'error': 'Flag not found'}), 404

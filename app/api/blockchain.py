@@ -8,6 +8,7 @@ from flask_jwt_extended import jwt_required
 from ..extensions import limiter
 from ..services.blockchain_service import BlockchainService
 from ..utils.decorators import admin_required
+from ..utils.validators import validate_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,11 @@ def get_chain():
     try:
         page = int(request.args.get('page', 1))
         per_page = int(request.args.get('per_page', 50))
+        if page < 1:
+            page = 1
+        if per_page < 1:
+            per_page = 50
+        per_page = min(per_page, 100)  # Cap at 100
     except (ValueError, TypeError):
         return jsonify({'error': 'Invalid pagination parameters'}), 400
 
@@ -68,6 +74,9 @@ def get_block(index):
 @limiter.limit("20/minute")
 def verify_evidence(evidence_id):
     """Verify evidence against blockchain record."""
+    if not validate_uuid(evidence_id):
+        return jsonify({'error': 'Invalid evidence ID format'}), 400
+    
     data = request.get_json(silent=True) or {}
     current_hash = data.get('hash', '')
 
@@ -87,6 +96,9 @@ def verify_evidence(evidence_id):
 @jwt_required()
 def get_incident_chain(incident_id):
     """Get all blockchain records for an incident."""
+    if not validate_uuid(incident_id):
+        return jsonify({'error': 'Invalid incident ID format'}), 400
+    
     chain = BlockchainService.get_evidence_chain(incident_id)
     return jsonify({
         'incident_id': incident_id,
