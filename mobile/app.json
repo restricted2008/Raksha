@@ -1,4 +1,59 @@
 {
   "name": "RakshaSOS",
-  "displayName": "RAKSHA SOS"
+  "displayName": "RAKSHA SOS",
+  "version": "1.0.0",
+  "expo": {
+    "name": "RAKSHA SOS",
+    "slug": "raksha-sos",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#DC2626"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.raksha.sos",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "RAKSHA needs your location to send help during emergencies.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "RAKSHA needs background location to track you during emergencies for your safety.",
+        "NSMicrophoneUsageDescription": "RAKSHA needs microphone access to record audio evidence during emergencies.",
+        "NSCameraUsageDescription": "RAKSHA needs camera access to record video evidence during emergencies.",
+        "UIBackgroundModes": ["location", "audio", "fetch", "remote-notification"]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#DC2626"
+      },
+      "package": "com.rakshasos",
+      "versionCode": 1,
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "RECORD_AUDIO",
+        "VIBRATE",
+        "RECEIVE_BOOT_COMPLETED",
+        "FOREGROUND_SERVICE"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "RAKSHA needs background location to track you during emergencies."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "raksha-sos"
+      }
+    }
+  }
 }
