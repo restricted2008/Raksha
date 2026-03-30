@@ -55,7 +55,7 @@ def register_user():
 def get_profile():
     """Get user profile."""
     user_id = get_jwt_identity()
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user or not user.is_active:
         return jsonify({'error': 'User not found'}), 404
     return jsonify(user.to_dict()), 200
@@ -66,7 +66,7 @@ def get_profile():
 def update_profile():
     """Update user profile."""
     user_id = get_jwt_identity()
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user or not user.is_active:
         return jsonify({'error': 'User not found'}), 404
 
@@ -121,7 +121,7 @@ def verify_phone():
 def deactivate_account():
     """Deactivate user account."""
     user_id = get_jwt_identity()
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'User not found'}), 404
 

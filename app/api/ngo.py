@@ -63,7 +63,7 @@ def verify_partner(partner_id):
     if not validate_uuid(partner_id):
         return jsonify({'error': 'Invalid partner ID format'}), 400
 
-    partner = NgoPartner.query.get(partner_id)
+    partner = db.session.get(NgoPartner, partner_id)
     if not partner:
         return jsonify({'error': 'Partner not found'}), 404
     partner.is_verified = True

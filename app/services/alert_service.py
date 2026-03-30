@@ -1,9 +1,20 @@
+"""
+Alert dispatch orchestration service.
+Dispatches SOS alerts via ALL channels: SMS, Email, Push, Volunteer network.
+Designed to complete critical path (SMS) within 5 seconds.
+"""
 import logging
 from datetime import datetime, timezone
 from ..extensions import db
 from ..models import Incident, EmergencyContact, AlertLog, AlertChannel, AlertStatus, User
+from ..models.volunteer import Volunteer
 from .sms_service import send_sms
 from .email_service import send_contact_alert_email, send_ngo_alert_email
+from .notification_service import (
+    send_sos_alert_to_contacts,
+    send_sos_alert_to_volunteers,
+    send_push_notification,
+)
 from ..utils.helpers import format_sos_sms
 from flask import current_app
 
@@ -12,11 +23,17 @@ logger = logging.getLogger(__name__)
 
 def dispatch_alerts(incident_id: str) -> int:
     """
-    Dispatch all alerts for an incident (SMS + email).
-    Designed to complete within 5 seconds.
+    Dispatch all alerts for an incident (SMS + email + push + volunteers).
     Returns number of alerts sent.
+
+    Alert priority order:
+    1. SMS to emergency contacts (critical - works on basic phones)
+    2. Push notifications to contacts
+    3. Push notifications to nearby volunteers
+    4. Email to contacts
+    5. Email to NGO network
     """
-    incident = Incident.query.get(incident_id)
+    incident = db.session.get(Incident, incident_id)
     if not incident:
         logger.error(f"dispatch_alerts: incident {incident_id} not found")
         return 0
@@ -24,17 +41,27 @@ def dispatch_alerts(incident_id: str) -> int:
     sent_count = 0
     incident_dict = incident.to_dict()
 
-    # Alert emergency contacts
     if incident.user_id:
-        user = User.query.get(incident.user_id)
+        user = db.session.get(User, incident.user_id)
         contacts = EmergencyContact.query.filter_by(user_id=incident.user_id).all()
         user_name = user.name if user else 'Unknown'
 
+        # 1. SMS alerts (highest priority - reaches basic phones)
         for contact in contacts:
             sms_text = format_sos_sms(user_name, incident.location_zone or 'Unknown Area')
             _send_sms_alert(incident_id, contact, sms_text)
             sent_count += 1
 
+        # 2. Push notifications to emergency contacts
+        push_results = _send_push_alerts_to_contacts(incident_id, incident_dict, contacts)
+        sent_count += len(push_results)
+
+        # 3. Push notifications to nearby volunteers
+        volunteer_count = _alert_nearby_volunteers(incident_id, incident_dict, incident)
+        sent_count += volunteer_count
+
+        # 4. Email alerts to contacts
+        for contact in contacts:
             if contact.email:
                 _send_email_alert(incident_id, contact, incident_dict)
                 sent_count += 1
@@ -67,6 +94,92 @@ def _send_sms_alert(incident_id: str, contact: EmergencyContact, message: str):
     if not result['success']:
         log.error_message = result.get('error', '')
     db.session.commit()
+
+
+def _send_push_alerts_to_contacts(incident_id: str, incident_dict: dict, contacts: list) -> list:
+    """Send push notifications to emergency contacts and log results."""
+    results = []
+
+    for contact in contacts:
+        # Contacts don't have FCM tokens directly - they're non-app users.
+        # Push notifications go to the USER's app (if they have it).
+        # Skip contacts without FCM tokens.
+        fcm_token = getattr(contact, 'fcm_token', None)
+        if not fcm_token:
+            continue
+
+        log = AlertLog(
+            incident_id=incident_id,
+            contact_id=contact.id,
+            channel=AlertChannel.PUSH,
+            recipient_phone=contact.phone,
+            status=AlertStatus.PENDING,
+        )
+        db.session.add(log)
+        db.session.flush()
+
+        result = send_push_notification(
+            fcm_token=fcm_token,
+            title="RAKSHA SOS ALERT",
+            body=f"Emergency SOS from {incident_dict.get('location_zone', 'Unknown')}",
+            data={
+                'type': 'sos_alert',
+                'incident_id': incident_id,
+                'latitude': str(incident_dict.get('latitude', '')),
+                'longitude': str(incident_dict.get('longitude', '')),
+            },
+        )
+
+        log.status = AlertStatus.SENT if result.get('success') else AlertStatus.FAILED
+        log.provider = result.get('provider', 'firebase')
+        log.sent_at = datetime.now(timezone.utc)
+        if not result.get('success'):
+            log.error_message = result.get('error', '')
+        db.session.commit()
+        results.append(result)
+
+    return results
+
+
+def _alert_nearby_volunteers(incident_id: str, incident_dict: dict, incident: Incident) -> int:
+    """Find and alert nearby volunteers via push notification."""
+    if not incident.latitude or not incident.longitude:
+        logger.info(f"No location for incident {incident_id} - skipping volunteer alerts")
+        return 0
+
+    try:
+        nearby = Volunteer.find_nearby(
+            latitude=incident.latitude,
+            longitude=incident.longitude,
+            radius_km=10.0,
+            limit=20,
+        )
+
+        if not nearby:
+            logger.info(f"No nearby volunteers for incident {incident_id}")
+            return 0
+
+        results = send_sos_alert_to_volunteers(incident_dict, nearby)
+
+        # Log each volunteer alert
+        for result in results:
+            log = AlertLog(
+                incident_id=incident_id,
+                channel=AlertChannel.PUSH,
+                status=AlertStatus.SENT if result.get('success') else AlertStatus.FAILED,
+                provider='firebase_volunteer',
+                sent_at=datetime.now(timezone.utc),
+                error_message=result.get('error', '') if not result.get('success') else None,
+            )
+            db.session.add(log)
+
+        db.session.commit()
+        logger.info(f"Alerted {len(results)} nearby volunteers for incident {incident_id}")
+        return len(results)
+
+    except Exception as e:
+        logger.error(f"Volunteer alert failed for incident {incident_id}: {e}")
+        return 0
 
 
 def _send_email_alert(incident_id: str, contact: EmergencyContact, incident_dict: dict):

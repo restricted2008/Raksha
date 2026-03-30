@@ -1,10 +1,13 @@
 import logging
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from ..extensions import limiter
+from ..extensions import db, limiter
 from ..models import Evidence, Incident
+from ..models.permissions import Permission
 from ..services.evidence_service import create_evidence_entry, verify_evidence_integrity
+from ..services.permissions_service import PermissionsService
 from ..utils.validators import validate_uuid
+from ..utils.decorators import permission_required
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +16,7 @@ evidence_bp = Blueprint('evidence', __name__)
 
 @evidence_bp.route('/upload', methods=['POST'])
 @jwt_required()
+@permission_required('evidence_upload')
 @limiter.limit("30/minute")
 def upload_evidence():
     """Upload audio evidence chunk with SHA-256 hash before upload."""
@@ -25,24 +29,24 @@ def upload_evidence():
     if not validate_uuid(incident_id):
         return jsonify({'error': 'Invalid incident ID format'}), 400
 
-    incident = Incident.query.get(incident_id)
+    incident = db.session.get(Incident, incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
 
-    if incident.user_id and incident.user_id != user_id:
+    is_owner = incident.user_id and incident.user_id == user_id
+    has_upload_all = PermissionsService.check_permission(user_id, Permission.EVIDENCE_VIEW_ALL)
+    if not is_owner and not has_upload_all:
         return jsonify({'error': 'Unauthorized'}), 403
 
     file = request.files.get('file')
     if not file:
         return jsonify({'error': 'No file provided'}), 400
 
-    # Validate file size (max 50MB)
     MAX_FILE_SIZE = 50 * 1024 * 1024
     file_data = file.read()
     if len(file_data) > MAX_FILE_SIZE:
         return jsonify({'error': 'File too large (max 50MB)'}), 413
 
-    # Validate allowed MIME types
     ALLOWED_MIME_TYPES = {
         'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/aac', 'audio/mp4',
         'audio/webm', 'audio/x-m4a', 'image/jpeg', 'image/png',
@@ -55,7 +59,6 @@ def upload_evidence():
     evidence_type = request.form.get('type', 'audio')
 
     try:
-        # Sanitize filename to prevent path traversal
         import os
         import re as _re
         safe_filename = _re.sub(r'[^\w.\-]', '_', os.path.basename(file.filename or 'upload'))
@@ -74,18 +77,20 @@ def upload_evidence():
 
 @evidence_bp.route('/<incident_id>', methods=['GET'])
 @jwt_required()
+@permission_required(['evidence_view_own', 'evidence_view_all'])
 def get_evidence(incident_id):
-    """Get all evidence for an incident (owner only)."""
+    """Get all evidence for an incident (owner or user with evidence_view_all permission)."""
     if not validate_uuid(incident_id):
         return jsonify({'error': 'Invalid incident ID format'}), 400
 
-    incident = Incident.query.get(incident_id)
+    incident = db.session.get(Incident, incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
 
-    # Verify the requesting user owns this incident
     user_id = get_jwt_identity()
-    if incident.user_id and incident.user_id != str(user_id):
+    is_owner = incident.user_id and incident.user_id == str(user_id)
+    has_view_all = PermissionsService.check_permission(user_id, Permission.EVIDENCE_VIEW_ALL)
+    if not is_owner and not has_view_all:
         return jsonify({'error': 'Access denied'}), 403
 
     evidence_list = Evidence.query.filter_by(incident_id=incident_id).all()
@@ -94,6 +99,7 @@ def get_evidence(incident_id):
 
 @evidence_bp.route('/verify/<evidence_id>', methods=['GET'])
 @jwt_required()
+@permission_required(['evidence_view_own', 'evidence_view_all'])
 def verify_evidence(evidence_id):
     """Verify evidence integrity by checking SHA-256 hash."""
     if not validate_uuid(evidence_id):

@@ -5,7 +5,7 @@ Compiles evidence into a court-admissible package with blockchain verification.
 import logging
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from ..extensions import limiter
+from ..extensions import db, limiter
 from ..models import Incident
 from ..services.fir_service import compile_fir_package
 from ..utils.validators import validate_uuid
@@ -20,7 +20,7 @@ def _check_incident_access(incident_id: str, user_id: str) -> tuple:
     if not validate_uuid(incident_id):
         return None, (jsonify({'error': 'Invalid incident ID format'}), 400)
 
-    incident = Incident.query.get(incident_id)
+    incident = db.session.get(Incident, incident_id)
     if not incident:
         return None, (jsonify({'error': 'Incident not found'}), 404)
 

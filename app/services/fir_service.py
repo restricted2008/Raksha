@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timezone
+from ..extensions import db
 from ..models import Incident, Evidence
 from .evidence_service import compute_sha256, verify_evidence_integrity
 
@@ -11,7 +12,7 @@ def compile_fir_package(incident_id: str) -> dict | None:
     Compile all evidence for an incident into a structured FIR package.
     Verifies SHA-256 hash chain for court admissibility.
     """
-    incident = Incident.query.get(incident_id)
+    incident = db.session.get(Incident, incident_id)
     if not incident:
         logger.error(f"FIR compile: incident {incident_id} not found")
         return None

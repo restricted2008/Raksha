@@ -4,6 +4,7 @@ import time
 import json
 import requests
 from flask import current_app
+from ..utils.retry import retry_with_backoff, CircuitBreakerOpenError
 
 logger = logging.getLogger(__name__)
 
@@ -111,16 +112,45 @@ def verify_otp_code(phone: str, otp: str) -> bool:
 
 
 def send_sms(phone: str, message: str) -> dict:
-    """Send SMS via MSG91 with Textlocal fallback."""
-    result = _send_via_msg91(phone, message)
-    if not result['success']:
-        logger.warning(f"MSG91 failed for {phone[-4:].rjust(len(phone), '*')}, trying Textlocal")
+    """
+    Send SMS via MSG91 with Textlocal fallback.
+    Both providers have retry + circuit breaker protection.
+    """
+    # Try MSG91 first
+    try:
+        result = _send_via_msg91(phone, message)
+        if result['success']:
+            return result
+        logger.warning(f"MSG91 failed for {phone[-4:].rjust(len(phone), '*')}: {result.get('error')}")
+    except CircuitBreakerOpenError:
+        logger.warning("MSG91 circuit breaker OPEN, skipping to Textlocal")
+    except Exception as e:
+        logger.warning(f"MSG91 exception for {phone[-4:].rjust(len(phone), '*')}: {e}")
+
+    # Fallback to Textlocal
+    try:
         result = _send_via_textlocal(phone, message)
-    return result
+        if result['success']:
+            return result
+        logger.error(f"Textlocal also failed for {phone[-4:].rjust(len(phone), '*')}: {result.get('error')}")
+        return result
+    except CircuitBreakerOpenError:
+        logger.error("Both SMS providers circuit breakers OPEN")
+        return {'success': False, 'provider': 'none', 'error': 'All SMS providers unavailable'}
+    except Exception as e:
+        logger.error(f"All SMS providers failed: {e}")
+        return {'success': False, 'provider': 'none', 'error': str(e)}
 
 
+@retry_with_backoff(
+    max_retries=2,
+    base_delay=0.3,
+    max_delay=3.0,
+    exceptions=(requests.RequestException, requests.Timeout),
+    circuit_breaker_name='msg91',
+)
 def _send_via_msg91(phone: str, message: str) -> dict:
-    """Send SMS via MSG91 API."""
+    """Send SMS via MSG91 API with retry + circuit breaker."""
     api_key = current_app.config.get('MSG91_API_KEY', '')
     sender_id = current_app.config.get('MSG91_SENDER_ID', 'RAKSHA')
 
@@ -128,57 +158,60 @@ def _send_via_msg91(phone: str, message: str) -> dict:
         return {'success': False, 'provider': 'msg91', 'error': 'No API key configured'}
 
     # Normalize phone to 91XXXXXXXXXX
-    normalized = phone.lstrip('+').lstrip('0')
-    if not normalized.startswith('91'):
-        normalized = '91' + normalized.lstrip('91').lstrip('0')
+    normalized = _normalize_phone(phone)
 
-    try:
-        payload = {
-            'sender': sender_id,
-            'route': '4',
-            'country': '91',
-            'sms': [{'message': message, 'to': [normalized]}],
-        }
-        resp = requests.post(
-            'https://api.msg91.com/api/v2/sendsms',
-            json=payload,
-            headers={'authkey': api_key, 'Content-Type': 'application/json'},
-            timeout=5,
-        )
-        if resp.status_code == 200:
-            return {'success': True, 'provider': 'msg91'}
-        return {'success': False, 'provider': 'msg91', 'error': resp.text}
-    except requests.RequestException as e:
-        logger.error(f"MSG91 request error: {e}")
-        return {'success': False, 'provider': 'msg91', 'error': str(e)}
+    payload = {
+        'sender': sender_id,
+        'route': '4',
+        'country': '91',
+        'sms': [{'message': message, 'to': [normalized]}],
+    }
+    resp = requests.post(
+        'https://api.msg91.com/api/v2/sendsms',
+        json=payload,
+        headers={'authkey': api_key, 'Content-Type': 'application/json'},
+        timeout=5,
+    )
+    if resp.status_code == 200:
+        return {'success': True, 'provider': 'msg91'}
+    return {'success': False, 'provider': 'msg91', 'error': resp.text}
 
 
+@retry_with_backoff(
+    max_retries=2,
+    base_delay=0.3,
+    max_delay=3.0,
+    exceptions=(requests.RequestException, requests.Timeout),
+    circuit_breaker_name='textlocal',
+)
 def _send_via_textlocal(phone: str, message: str) -> dict:
-    """Send SMS via Textlocal API (fallback)."""
+    """Send SMS via Textlocal API (fallback) with retry + circuit breaker."""
     api_key = current_app.config.get('TEXTLOCAL_API_KEY', '')
 
     if not api_key:
         return {'success': False, 'provider': 'textlocal', 'error': 'No API key configured'}
 
-    normalized = phone.lstrip('+')
-    if not normalized.startswith('91'):
-        normalized = '91' + normalized.lstrip('0')
+    normalized = _normalize_phone(phone)
 
-    try:
-        resp = requests.post(
-            'https://api.textlocal.in/send/',
-            data={
-                'apikey': api_key,
-                'numbers': normalized,
-                'message': message,
-                'sender': 'RAKSHA',
-            },
-            timeout=5,
-        )
-        data = resp.json()
-        if data.get('status') == 'success':
-            return {'success': True, 'provider': 'textlocal'}
-        return {'success': False, 'provider': 'textlocal', 'error': str(data.get('errors', ''))}
-    except requests.RequestException as e:
-        logger.error(f"Textlocal request error: {e}")
-        return {'success': False, 'provider': 'textlocal', 'error': str(e)}
+    resp = requests.post(
+        'https://api.textlocal.in/send/',
+        data={
+            'apikey': api_key,
+            'numbers': normalized,
+            'message': message,
+            'sender': 'RAKSHA',
+        },
+        timeout=5,
+    )
+    data = resp.json()
+    if data.get('status') == 'success':
+        return {'success': True, 'provider': 'textlocal'}
+    return {'success': False, 'provider': 'textlocal', 'error': str(data.get('errors', ''))}
+
+
+def _normalize_phone(phone: str) -> str:
+    """Normalize Indian phone number to 91XXXXXXXXXX format."""
+    normalized = phone.lstrip('+').lstrip('0')
+    if not normalized.startswith('91'):
+        normalized = '91' + normalized.lstrip('91').lstrip('0')
+    return normalized

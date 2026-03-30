@@ -48,6 +48,19 @@ class Config:
     # UIDAI Aadhaar API
     UIDAI_API_URL = os.environ.get('UIDAI_API_URL', 'https://api.uidai.gov.in')
 
+    # Aadhaar Verification - Setu (primary)
+    SETU_CLIENT_ID = os.environ.get('SETU_CLIENT_ID', '')
+    SETU_CLIENT_SECRET = os.environ.get('SETU_CLIENT_SECRET', '')
+    SETU_PRODUCT_INSTANCE_ID = os.environ.get('SETU_PRODUCT_INSTANCE_ID', '')
+
+    # Aadhaar Verification - Signzy (fallback)
+    SIGNZY_API_KEY = os.environ.get('SIGNZY_API_KEY', '')
+    SIGNZY_USERNAME = os.environ.get('SIGNZY_USERNAME', '')
+
+    # Location Services
+    OPENCELLID_API_KEY = os.environ.get('OPENCELLID_API_KEY', '')
+    GOOGLE_GEOLOCATION_API_KEY = os.environ.get('GOOGLE_GEOLOCATION_API_KEY', '')
+
     # Mail
     MAIL_SERVER = os.environ.get('SMTP_HOST', 'smtp.gmail.com')
     MAIL_PORT = int(os.environ.get('SMTP_PORT', 587))

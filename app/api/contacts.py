@@ -4,6 +4,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..extensions import db, limiter
 from ..models import EmergencyContact
 from ..utils.validators import validate_phone, sanitize_input, validate_uuid
+from ..utils.decorators import permission_required
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +13,7 @@ contacts_bp = Blueprint('contacts', __name__)
 
 @contacts_bp.route('', methods=['GET'])
 @jwt_required()
+@permission_required('contact_manage')
 def list_contacts():
     """List emergency contacts for user."""
     user_id = get_jwt_identity()
@@ -21,6 +23,7 @@ def list_contacts():
 
 @contacts_bp.route('', methods=['POST'])
 @jwt_required()
+@permission_required('contact_manage')
 @limiter.limit("20/minute")
 def add_contact():
     """Add emergency contact."""
@@ -43,7 +46,6 @@ def add_contact():
     if existing_count >= 5:
         return jsonify({'error': 'Maximum 5 emergency contacts allowed'}), 400
 
-    # Validate email format if provided
     if email:
         from ..utils.validators import validate_email
         if not validate_email(email):
@@ -64,6 +66,7 @@ def add_contact():
 
 @contacts_bp.route('/<contact_id>', methods=['PUT'])
 @jwt_required()
+@permission_required('contact_manage')
 def update_contact(contact_id):
     """Update emergency contact."""
     if not validate_uuid(contact_id):
@@ -98,6 +101,7 @@ def update_contact(contact_id):
 
 @contacts_bp.route('/<contact_id>', methods=['DELETE'])
 @jwt_required()
+@permission_required('contact_manage')
 def delete_contact(contact_id):
     """Remove emergency contact."""
     if not validate_uuid(contact_id):

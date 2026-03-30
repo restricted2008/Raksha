@@ -70,7 +70,7 @@ def verify_evidence_integrity(evidence_id: str) -> dict | None:
     Verify evidence integrity by re-downloading and re-hashing.
     Returns dict with verification result.
     """
-    evidence = Evidence.query.get(evidence_id)
+    evidence = db.session.get(Evidence, evidence_id)
     if not evidence:
         return None
 

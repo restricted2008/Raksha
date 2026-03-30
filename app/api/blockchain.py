@@ -5,7 +5,7 @@ Provides verification, chain browsing, and Ethereum anchoring.
 import logging
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required
-from ..extensions import limiter
+from ..extensions import db, limiter
 from ..services.blockchain_service import BlockchainService
 from ..utils.decorators import admin_required
 from ..utils.validators import validate_uuid
@@ -83,7 +83,7 @@ def verify_evidence(evidence_id):
     if not current_hash:
         # Auto-compute hash from stored evidence
         from ..models import Evidence
-        evidence = Evidence.query.get(evidence_id)
+        evidence = db.session.get(Evidence, evidence_id)
         if not evidence:
             return jsonify({'error': 'Evidence not found'}), 404
         current_hash = evidence.sha256_hash

@@ -2,8 +2,10 @@ import hmac
 import hashlib
 import logging
 from functools import wraps
+from typing import Optional, List, Union
 from flask import request, jsonify, current_app
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from ..extensions import db
 
 logger = logging.getLogger(__name__)
 
@@ -25,10 +27,9 @@ def admin_required(fn):
     @wraps(fn)
     @jwt_required()
     def wrapper(*args, **kwargs):
-        from flask_jwt_extended import get_jwt_identity
         from ..models import User
         user_id = get_jwt_identity()
-        user = User.query.get(user_id)
+        user = db.session.get(User, user_id)
         if not user or not user.is_active:
             return jsonify({'error': 'User not found'}), 404
         if not getattr(user, 'is_admin', False):
@@ -36,6 +37,195 @@ def admin_required(fn):
             return jsonify({'error': 'Admin access required'}), 403
         return fn(*args, **kwargs)
     return wrapper
+
+
+def permission_required(permission: Union[str, List[str]], require_all: bool = False):
+    """
+    Decorator to check if user has required permission(s).
+    
+    Args:
+        permission: Single permission string or list of permissions
+        require_all: If True, user must have all permissions; if False, any one is enough
+    
+    Usage:
+        @permission_required('sos_view_own')
+        @permission_required(['admin_users', 'admin_dashboard'], require_all=True)
+    """
+    def decorator(fn):
+        @wraps(fn)
+        @jwt_required()
+        def wrapper(*args, **kwargs):
+            from ..models import User
+            from ..models.permissions import Permission, UserRole
+            from ..services.permissions_service import PermissionsService
+            
+            user_id = get_jwt_identity()
+            user = db.session.get(User, user_id)
+            
+            if not user or not user.is_active:
+                return jsonify({'error': 'User not found'}), 404
+            
+            perms_to_check = [permission] if isinstance(permission, str) else permission
+            
+            has_permission = False
+            if require_all:
+                has_permission = PermissionsService.check_all_permissions(
+                    user_id, 
+                    [Permission(p) for p in perms_to_check]
+                )
+            else:
+                for perm in perms_to_check:
+                    if PermissionsService.check_permission(user_id, Permission(perm)):
+                        has_permission = True
+                        break
+            
+            if not has_permission:
+                perm_str = ', '.join(perms_to_check)
+                logger.warning(
+                    f"User {user_id} denied access to {request.path} - "
+                    f"missing permission(s): {perm_str}"
+                )
+                PermissionsService.log_permission(
+                    user_id=user_id,
+                    action=f'denied_{fn.__name__}',
+                    resource_type='endpoint',
+                    permission_required=perm_str,
+                    success=False,
+                    details=f'Access denied to {request.path}'
+                )
+                return jsonify({
+                    'error': 'Permission denied',
+                    'required': perms_to_check
+                }), 403
+            
+            PermissionsService.log_permission(
+                user_id=user_id,
+                action=f'accessed_{fn.__name__}',
+                resource_type='endpoint',
+                permission_required=', '.join(perms_to_check),
+                success=True,
+                details=f'Access granted to {request.path}'
+            )
+            
+            return fn(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def role_required(role: Union[str, List[str]], require_all: bool = False, require_verified: bool = False):
+    """
+    Decorator to check if user has required role(s).
+    
+    Args:
+        role: Single role string or list of roles
+        require_all: If True, user must have all roles; if False, any one is enough
+        require_verified: If True, role must be verified
+    
+    Usage:
+        @role_required('volunteer')
+        @role_required(['admin', 'volunteer'], require_verified=True)
+    """
+    def decorator(fn):
+        @wraps(fn)
+        @jwt_required()
+        def wrapper(*args, **kwargs):
+            from ..models import User
+            from ..models.permissions import Role, UserRole
+            from ..services.permissions_service import PermissionsService
+            
+            user_id = get_jwt_identity()
+            user = db.session.get(User, user_id)
+            
+            if not user or not user.is_active:
+                return jsonify({'error': 'User not found'}), 404
+            
+            roles_to_check = [role] if isinstance(role, str) else role
+            
+            has_role_result = False
+            for r in roles_to_check:
+                role_enum = Role(r)
+                if require_verified:
+                    if PermissionsService.check_role(user_id, role_enum):
+                        user_role = UserRole.query.filter_by(
+                            user_id=user_id, role=role_enum, is_active=True, is_verified=True
+                        ).first()
+                        if user_role:
+                            has_role_result = True
+                            break
+                else:
+                    if PermissionsService.check_role(user_id, role_enum):
+                        has_role_result = True
+                        break
+            
+            if require_all and len(roles_to_check) > 1:
+                has_role_result = all(
+                    PermissionsService.check_role(user_id, Role(r)) 
+                    for r in roles_to_check
+                )
+            
+            if not has_role_result:
+                role_str = ', '.join(roles_to_check)
+                logger.warning(
+                    f"User {user_id} denied access to {request.path} - "
+                    f"missing role(s): {role_str}"
+                )
+                PermissionsService.log_permission(
+                    user_id=user_id,
+                    action=f'denied_{fn.__name__}',
+                    resource_type='endpoint',
+                    permission_required=f'role:{role_str}',
+                    success=False,
+                    details=f'Access denied to {request.path}'
+                )
+                return jsonify({
+                    'error': 'Role required',
+                    'required_roles': roles_to_check
+                }), 403
+            
+            return fn(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def owner_or_admin_required(get_resource_owner_id):
+    """
+    Decorator factory for owner or admin access control.
+    
+    Args:
+        get_resource_owner_id: Function that takes request args/kwargs and returns owner user_id
+    
+    Usage:
+        @owner_or_admin_required(lambda args: args.get('incident').user_id)
+        def update_incident(incident_id):
+            ...
+    """
+    def decorator(fn):
+        @wraps(fn)
+        @jwt_required()
+        def wrapper(*args, **kwargs):
+            from ..models import User
+            from ..services.permissions_service import PermissionsService
+            
+            user_id = get_jwt_identity()
+            user = db.session.get(User, user_id)
+            
+            if not user or not user.is_active:
+                return jsonify({'error': 'User not found'}), 404
+            
+            if PermissionsService.is_admin(user_id):
+                return fn(*args, **kwargs)
+            
+            try:
+                owner_id = get_resource_owner_id(kwargs, request)
+                if owner_id and str(owner_id) == str(user_id):
+                    return fn(*args, **kwargs)
+            except Exception as e:
+                logger.error(f"Error checking ownership: {e}")
+            
+            logger.warning(f"User {user_id} denied access to {request.path} - not owner or admin")
+            return jsonify({'error': 'Access denied'}), 403
+        return wrapper
+    return decorator
 
 
 def validate_exotel_signature(fn):

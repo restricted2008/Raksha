@@ -11,6 +11,7 @@ def register_blueprints(app):
     from .blockchain import blockchain_bp
     from .fir import fir_bp
     from .views import views_bp
+    from .permissions import permissions_bp
 
     app.register_blueprint(sos_bp, url_prefix='/api/sos')
     app.register_blueprint(users_bp, url_prefix='/api/users')
@@ -23,3 +24,4 @@ def register_blueprints(app):
     app.register_blueprint(fir_bp, url_prefix='/api/fir')
     app.register_blueprint(health_bp)
     app.register_blueprint(views_bp)
+    app.register_blueprint(permissions_bp, url_prefix='/api/permissions')
