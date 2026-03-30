@@ -256,13 +256,13 @@ def get_incident_status(incident_id):
     incident = db.session.get(Incident, incident_id)
     if not incident:
         return jsonify({'error': 'Incident not found'}), 404
-    
+
     user_id = get_jwt_identity()
     is_owner = incident.user_id and incident.user_id == str(user_id)
     has_view_all = PermissionsService.check_permission(user_id, __import__(
         '..models.permissions', fromlist=['Permission']
     ).Permission.SOS_VIEW_ALL)
-    
+
     if not is_owner and not has_view_all:
         return jsonify({'error': 'Access denied'}), 403
     return jsonify(incident.to_dict()), 200

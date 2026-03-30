@@ -1,5 +1,4 @@
 """Tests for Aadhaar verification service (Setu/Signzy mock)."""
-import pytest
 from app.services.aadhaar_service import (
     initiate_otp,
     verify_otp,

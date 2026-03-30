@@ -6,7 +6,7 @@ from ..models import Incident, AbuseFlag, User, IncidentStatus
 from ..models.permissions import Permission
 from ..services.permissions_service import PermissionsService
 from ..utils.helpers import paginate_query
-from ..utils.decorators import admin_required, permission_required
+from ..utils.decorators import permission_required
 from ..utils.validators import validate_uuid
 
 logger = logging.getLogger(__name__)

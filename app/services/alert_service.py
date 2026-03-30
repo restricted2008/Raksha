@@ -11,7 +11,6 @@ from ..models.volunteer import Volunteer
 from .sms_service import send_sms
 from .email_service import send_contact_alert_email, send_ngo_alert_email
 from .notification_service import (
-    send_sos_alert_to_contacts,
     send_sos_alert_to_volunteers,
     send_push_notification,
 )

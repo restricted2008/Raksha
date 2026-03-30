@@ -3,7 +3,6 @@ Firebase Cloud Messaging (FCM) push notification service.
 Sends real-time alerts to emergency contacts and nearby volunteers.
 """
 import logging
-from datetime import datetime, timezone
 from flask import current_app
 from ..utils.retry import retry_with_backoff, CircuitBreakerOpenError
 
@@ -134,7 +133,10 @@ def send_sos_alert_to_contacts(incident: dict, contacts: list) -> list:
     }
 
     for contact in contacts:
-        fcm_token = getattr(contact, 'fcm_token', None) or contact.get('fcm_token') if isinstance(contact, dict) else None
+        if isinstance(contact, dict):
+            fcm_token = contact.get('fcm_token')
+        else:
+            fcm_token = getattr(contact, 'fcm_token', None)
         if not fcm_token:
             continue
         result = send_push_notification(fcm_token, title, body, data)

@@ -12,7 +12,6 @@ Only the HMAC-SHA256 hash is used for reference.
 """
 import logging
 import uuid
-import time
 import requests
 from flask import current_app
 from ..utils.retry import retry_with_backoff, CircuitBreakerOpenError
@@ -179,7 +178,7 @@ class DevMockProvider(AadhaarProvider):
     name = 'dev_mock'
 
     def initiate_otp(self, aadhaar_number: str) -> dict:
-        logger.info(f"[DEV MOCK] Aadhaar OTP initiation (mock - no real API call)")
+        logger.info("[DEV MOCK] Aadhaar OTP initiation (mock - no real API call)")
         return {
             'success': True,
             'txn_id': f'mock-txn-{uuid.uuid4().hex[:8]}',
@@ -188,7 +187,7 @@ class DevMockProvider(AadhaarProvider):
         }
 
     def verify_otp(self, otp: str, txn_id: str) -> dict:
-        logger.info(f"[DEV MOCK] Aadhaar OTP verification (mock - no real API call)")
+        logger.info("[DEV MOCK] Aadhaar OTP verification (mock - no real API call)")
         # In dev, accept OTP '123456' for testing
         is_valid = otp == '123456' or otp == '000000'
         return {

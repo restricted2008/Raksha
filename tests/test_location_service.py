@@ -1,6 +1,5 @@
 """Tests for enhanced location service."""
-import pytest
-from app.services.location_service import get_location_from_tower, _lookup_demo_map, reverse_geocode
+from app.services.location_service import get_location_from_tower, _lookup_demo_map
 
 
 class TestLocationService:

@@ -1,6 +1,5 @@
 """Tests for SOS idempotency and the new /trigger endpoint."""
-import pytest
-from app.models import Incident, User, IncidentStatus
+from app.models import Incident, IncidentStatus
 
 
 class TestSOSIdempotency:

@@ -1,6 +1,4 @@
 """Tests for Firebase notification service."""
-import pytest
-from unittest.mock import patch, MagicMock
 from app.services.notification_service import (
     send_push_notification,
     send_sos_alert_to_contacts,

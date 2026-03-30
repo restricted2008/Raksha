@@ -1,7 +1,6 @@
 import logging
-from typing import Optional, Set
+from typing import Optional
 from flask import request, has_request_context
-from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
 from ..extensions import db
 from ..models.permissions import Role, Permission, UserRole, PermissionLog, ROLE_PERMISSIONS
 

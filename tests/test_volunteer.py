@@ -1,5 +1,4 @@
 """Tests for Volunteer model and geo-query."""
-import pytest
 from app.models.volunteer import Volunteer, VolunteerStatus, _haversine
 
 

@@ -3,10 +3,10 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..extensions import db, limiter
 from ..models import User
-from ..models.permissions import Role, Permission, UserRole, ROLE_PERMISSIONS
+from ..models.permissions import Role, Permission, UserRole
 from ..services.permissions_service import PermissionsService
 from ..utils.validators import validate_uuid
-from ..utils.decorators import permission_required, role_required
+from ..utils.decorators import permission_required
 from ..utils.helpers import paginate_query
 
 logger = logging.getLogger(__name__)
@@ -37,7 +37,7 @@ def get_my_roles():
     user_id = get_jwt_identity()
     roles = PermissionsService.get_user_roles_with_details(user_id)
     permissions = list(UserRole.get_permissions(user_id))
-    
+
     return jsonify({
         'user_id': user_id,
         'roles': roles,
@@ -56,14 +56,14 @@ def get_user_roles(user_id):
     """Get a specific user's roles and permissions (admin only)."""
     if not validate_uuid(user_id):
         return jsonify({'error': 'Invalid user ID format'}), 400
-    
+
     user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'User not found'}), 404
-    
+
     roles = PermissionsService.get_user_roles_with_details(user_id)
     permissions = list(UserRole.get_permissions(user_id))
-    
+
     return jsonify({
         'user_id': user_id,
         'user_phone': user.phone,
@@ -80,17 +80,17 @@ def assign_role(user_id):
     """Assign a role to a user (admin only)."""
     if not validate_uuid(user_id):
         return jsonify({'error': 'Invalid user ID format'}), 400
-    
+
     user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'User not found'}), 404
-    
+
     data = request.get_json(silent=True) or {}
     role_name = data.get('role')
-    
+
     if not role_name:
         return jsonify({'error': 'Role is required'}), 400
-    
+
     try:
         role = Role(role_name)
     except ValueError:
@@ -98,9 +98,9 @@ def assign_role(user_id):
             'error': f'Invalid role: {role_name}',
             'valid_roles': [r.value for r in Role]
         }), 400
-    
+
     current_user_id = get_jwt_identity()
-    
+
     try:
         user_role = PermissionsService.assign_role(user_id, role, current_user_id)
         return jsonify({
@@ -119,11 +119,11 @@ def revoke_role(user_id, role_name):
     """Revoke a role from a user (admin only)."""
     if not validate_uuid(user_id):
         return jsonify({'error': 'Invalid user ID format'}), 400
-    
+
     user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'User not found'}), 404
-    
+
     try:
         role = Role(role_name)
     except ValueError:
@@ -131,12 +131,12 @@ def revoke_role(user_id, role_name):
             'error': f'Invalid role: {role_name}',
             'valid_roles': [r.value for r in Role]
         }), 400
-    
+
     if role == Role.ADMIN:
         return jsonify({'error': 'Cannot revoke admin role via this endpoint'}), 400
-    
+
     current_user_id = get_jwt_identity()
-    
+
     try:
         success = PermissionsService.revoke_role(user_id, role, current_user_id)
         if success:
@@ -157,11 +157,11 @@ def verify_role(user_id, role_name):
     """Verify a role for a user (admin only)."""
     if not validate_uuid(user_id):
         return jsonify({'error': 'Invalid user ID format'}), 400
-    
+
     user = db.session.get(User, user_id)
     if not user:
         return jsonify({'error': 'User not found'}), 404
-    
+
     try:
         role = Role(role_name)
     except ValueError:
@@ -169,12 +169,12 @@ def verify_role(user_id, role_name):
             'error': f'Invalid role: {role_name}',
             'valid_roles': [r.value for r in Role]
         }), 400
-    
+
     if role == Role.ADMIN:
         return jsonify({'error': 'Admin role is always verified'}), 400
-    
+
     current_user_id = get_jwt_identity()
-    
+
     try:
         success = PermissionsService.verify_role(user_id, role, current_user_id)
         if success:
@@ -199,7 +199,7 @@ def list_users_with_role(role_name):
             'error': f'Invalid role: {role_name}',
             'valid_roles': [r.value for r in Role]
         }), 400
-    
+
     try:
         page = int(request.args.get('page', 1))
         per_page = int(request.args.get('per_page', 20))
@@ -210,17 +210,17 @@ def list_users_with_role(role_name):
         per_page = min(per_page, 100)
     except (ValueError, TypeError):
         return jsonify({'error': 'Invalid pagination parameters'}), 400
-    
+
     verified_only = request.args.get('verified', '').lower() == 'true'
-    
+
     query = UserRole.query.filter_by(role=role, is_active=True)
     if verified_only:
         query = query.filter_by(is_verified=True)
-    
+
     query = query.join(User).order_by(UserRole.created_at.desc())
-    
+
     result = paginate_query(query, page, per_page)
-    
+
     users_data = []
     for ur in result.get('items', []):
         user = db.session.get(User, ur.user_id)
@@ -229,7 +229,7 @@ def list_users_with_role(role_name):
                 'user': user.to_dict(),
                 'user_role': ur.to_dict(),
             })
-    
+
     result['items'] = users_data
     return jsonify(result), 200
 
@@ -248,21 +248,21 @@ def get_permission_logs():
         per_page = min(per_page, 100)
     except (ValueError, TypeError):
         return jsonify({'error': 'Invalid pagination parameters'}), 400
-    
+
     from ..models.permissions import PermissionLog
-    
+
     action = request.args.get('action')
     success = request.args.get('success')
-    
+
     query = PermissionLog.query.order_by(PermissionLog.created_at.desc())
-    
+
     if action:
         query = query.filter_by(action=action)
     if success is not None:
         query = query.filter_by(success=(success.lower() == 'true'))
-    
+
     result = paginate_query(query, page, per_page)
-    
+
     return jsonify(result), 200
 
 
@@ -272,10 +272,10 @@ def check_permission():
     """Check if current user has a specific permission."""
     user_id = get_jwt_identity()
     permission = request.args.get('permission')
-    
+
     if not permission:
         return jsonify({'error': 'Permission parameter is required'}), 400
-    
+
     try:
         perm = Permission(permission)
     except ValueError:
@@ -283,9 +283,9 @@ def check_permission():
             'error': f'Invalid permission: {permission}',
             'valid_permissions': [p.value for p in Permission]
         }), 400
-    
+
     has_permission = PermissionsService.check_permission(user_id, perm)
-    
+
     return jsonify({
         'user_id': user_id,
         'permission': permission,
