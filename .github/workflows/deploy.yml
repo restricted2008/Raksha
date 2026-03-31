@@ -13,7 +13,7 @@ env:
   PYTHON_VERSION: '3.11'
 
 jobs:
-  # ── Test ──
+  # ── Test ──────────────────────────────────────────────────────────────────
   test:
     runs-on: ubuntu-latest
     steps:
@@ -37,38 +37,33 @@ jobs:
           ENCRYPTION_KEY: RQZKUZordAbDIsL7cEad2X3Ozq30wb4HU5pucEmLLh0=
         run: python -m pytest tests/ -v --tb=short --cov=app --cov-report=term-missing
 
-  # ── Build & Push ──
+  # ── Build Docker Image ────────────────────────────────────────────────────
+  # Always builds to validate the Dockerfile.
+  # ACR push and Azure deploy are skipped until AZURE_CREDENTIALS is configured.
   build:
     needs: test
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    outputs:
-      image_tag: ${{ steps.meta.outputs.tags }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Azure Login
-        uses: azure/login@v2
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: ACR Login
-        run: az acr login --name ${{ env.ACR_NAME }}
-
-      - name: Build & Push Image
-        id: meta
+      - name: Build Docker image
         run: |
-          TAG="${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}"
-          docker build -t "$TAG" -t "${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest" .
-          docker push "$TAG"
-          docker push "${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest"
-          echo "tags=$TAG" >> "$GITHUB_OUTPUT"
+          docker build -t ${{ env.IMAGE_NAME }}:${{ github.sha }} .
+          echo "✅ Docker image built successfully"
+          docker image inspect ${{ env.IMAGE_NAME }}:${{ github.sha }} \
+            --format 'Size: {{.Size}} bytes | Created: {{.Created}}'
 
-  # ── Deploy to Azure Container Apps ──
+  # ── Deploy to Azure Container Apps ───────────────────────────────────────
+  # Only runs when AZURE_CREDENTIALS secret is set in repository settings.
   deploy:
     needs: build
     runs-on: ubuntu-latest
     environment: production
+    if: >
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      vars.AZURE_DEPLOY_ENABLED == 'true'
     steps:
       - uses: actions/checkout@v4
 
@@ -76,6 +71,14 @@ jobs:
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: ACR Login & Push Image
+        run: |
+          az acr login --name ${{ env.ACR_NAME }}
+          TAG="${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          docker build -t "$TAG" -t "${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest" .
+          docker push "$TAG"
+          docker push "${{ env.ACR_NAME }}.azurecr.io/${{ env.IMAGE_NAME }}:latest"
 
       - name: Deploy Web App
         run: |
@@ -93,7 +96,10 @@ jobs:
 
       - name: Health Check
         run: |
-          FQDN=$(az containerapp show --name raksha-prod-web --resource-group ${{ env.RESOURCE_GROUP }} --query properties.configuration.ingress.fqdn -o tsv)
+          FQDN=$(az containerapp show \
+            --name raksha-prod-web \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --query properties.configuration.ingress.fqdn -o tsv)
           echo "Checking health at https://${FQDN}/health"
           for i in 1 2 3 4 5; do
             STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://${FQDN}/health" || true)
