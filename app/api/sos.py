@@ -131,10 +131,25 @@ def receive_sos():
     """Receive Exotel missed call webhook. Must respond within 1 second."""
     try:
         data = request.form.to_dict() if request.form else request.get_json(silent=True) or {}
+
+        # ── Demo-friendly logging so the flow is visible in terminal ──
+        is_sim = request.headers.get('X-Exotel-Sim') == 'true'
+        tag = '[EXOTEL-SIM]' if is_sim else '[EXOTEL]'
+        raw_phone = data.get('CallFrom') or data.get('From', 'unknown')
+        call_sid = data.get('CallSid', 'N/A')
+        status = data.get('Status') or data.get('CallStatus', 'N/A')
+        logger.info(f"{tag} ━━ Webhook received ━━━━━━━━━━━━━━━━━━━━━")
+        logger.info(f"{tag} 📞 Incoming call from   : {raw_phone}")
+        logger.info(f"{tag}    CallSid              : {call_sid}")
+        logger.info(f"{tag}    Status               : {status}")
+        logger.info(f"{tag}    Direction            : {data.get('Direction', 'inbound')}")
+        logger.info(f"{tag} 📵 Call dropped → triggering SOS")
+        logger.info(f"{tag} 🚨 Dispatching alerts ...")
+
         caller_info = parse_exotel(data)
 
         if not caller_info or not caller_info.get('phone'):
-            logger.warning("SOS webhook received with no caller number")
+            logger.warning(f"{tag} ❌ No caller number in payload — aborting")
             return jsonify({'status': 'error', 'message': 'Missing caller number'}), 400
 
         return _dispatch_sos(
