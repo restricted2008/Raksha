@@ -91,6 +91,46 @@ def send_push_notification_async(fcm_token: str, title: str, body: str, data: di
         logger.error(f"[Celery] Push notification error: {e}")
 
 
+@shared_task(bind=True, max_retries=2, default_retry_delay=10)
+def notify_nearby_volunteers(self, incident_id: str, radius_km: float = 5.0):
+    """
+    Async task: notify volunteers near the incident via FCM push.
+    Uses Volunteer.find_nearby() Haversine bounding-box query.
+    Best-effort — does not retry on failure.
+    """
+    try:
+        from app import create_app
+        app = create_app()
+        with app.app_context():
+            from app.models import Incident
+            from app.models.volunteer import Volunteer
+            from app.services.notification_service import send_sos_alert_to_volunteers
+
+            incident = app.extensions['sqlalchemy'].session.get(Incident, incident_id)
+            if not incident or not incident.latitude or not incident.longitude:
+                logger.info(f"[Celery] Volunteer notify skipped {incident_id}: no location")
+                return {'notified': 0}
+
+            nearby = Volunteer.find_nearby(
+                incident.latitude, incident.longitude, radius_km=radius_km, limit=20
+            )
+            if not nearby:
+                logger.info(
+                    f"[Celery] No volunteers within {radius_km}km of incident {incident_id}"
+                )
+                return {'notified': 0}
+
+            incident_dict = incident.to_dict()
+            results = send_sos_alert_to_volunteers(incident_dict, nearby)
+            logger.info(
+                f"[Celery] Notified {len(results)} volunteers for incident {incident_id}"
+            )
+            return {'notified': len(results)}
+    except Exception as exc:
+        logger.error(f"[Celery] Volunteer notification failed for {incident_id}: {exc}")
+        return {'error': str(exc)}
+
+
 @shared_task
 def cleanup_expired_otps():
     """Periodic task: clean up expired OTPs from Redis (Redis TTL handles most, this is backup)."""

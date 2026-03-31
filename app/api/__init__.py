@@ -3,6 +3,7 @@ from flask import Flask
 
 def register_blueprints(app: Flask) -> None:
     """Register all API blueprints."""
+    from .auth import auth_bp
     from .sos import sos_bp
     from .users import users_bp
     from .contacts import contacts_bp
@@ -17,6 +18,7 @@ def register_blueprints(app: Flask) -> None:
     from .permissions import permissions_bp
     from .simulate import simulate_bp
 
+    app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(sos_bp, url_prefix='/api/sos')
     app.register_blueprint(users_bp, url_prefix='/api/users')
     app.register_blueprint(contacts_bp, url_prefix='/api/contacts')

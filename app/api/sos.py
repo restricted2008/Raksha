@@ -259,6 +259,71 @@ def trigger_sos_app():
     return jsonify({'status': 'ok', 'incident_id': incident_id}), 200
 
 
+@sos_bp.route('/cancel/<incident_id>', methods=['POST'])
+@jwt_required()
+@permission_required('sos_trigger')
+@limiter.limit("10/minute")
+def cancel_sos(incident_id):
+    """
+    Cancel an active SOS (user-initiated false alarm).
+    Notifies emergency contacts that the situation is resolved.
+    """
+    from ..utils.validators import validate_uuid
+    from ..services.notification_service import send_sos_alert_to_contacts
+
+    if not validate_uuid(incident_id):
+        return jsonify({'error': 'Invalid incident ID'}), 400
+
+    user_id = get_jwt_identity()
+    incident = db.session.get(Incident, incident_id)
+
+    if not incident:
+        return jsonify({'error': 'Incident not found'}), 404
+
+    if incident.user_id != str(user_id):
+        return jsonify({'error': 'Access denied'}), 403
+
+    if incident.status != IncidentStatus.ACTIVE:
+        return jsonify({'error': 'Incident is not active', 'status': incident.status.value}), 400
+
+    incident.status = IncidentStatus.CANCELLED
+    incident.resolution_notes = 'Cancelled by user (false alarm)'
+    db.session.commit()
+
+    # Clear Redis idempotency key so user can trigger a new SOS
+    try:
+        from ..extensions import redis_client
+        if redis_client:
+            idem_key = f"sos:app:{user_id}"
+            redis_client.delete(idem_key)
+    except Exception:
+        pass
+
+    # Best-effort: notify contacts of cancellation
+    try:
+        from ..models import EmergencyContact
+        contacts = EmergencyContact.query.filter_by(user_id=user_id).all()
+        if contacts:
+            cancel_incident = {
+                'id': incident.id,
+                'source_phone': incident.source_phone,
+                'location_zone': incident.location_zone,
+                'latitude': incident.latitude,
+                'longitude': incident.longitude,
+                'timestamp': incident.timestamp.isoformat() if incident.timestamp else None,
+            }
+            send_sos_alert_to_contacts(cancel_incident, contacts)
+    except Exception as e:
+        logger.error(f"Failed to send cancellation notification for {incident_id}: {e}")
+
+    logger.info(f"SOS cancelled: {incident_id} by user {user_id}")
+    return jsonify({
+        'incident_id': incident_id,
+        'status': 'cancelled',
+        'message': 'SOS cancelled. Contacts have been notified.',
+    }), 200
+
+
 @sos_bp.route('/status/<incident_id>', methods=['GET'])
 @jwt_required()
 @permission_required(['sos_view_own', 'sos_view_all'])

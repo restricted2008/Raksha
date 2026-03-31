@@ -1,7 +1,7 @@
 import logging
 import os
 from flask import Flask
-from .extensions import db, migrate, jwt, limiter, cors, mail
+from .extensions import db, migrate, jwt, limiter, cors, mail, init_redis
 from config import config
 
 
@@ -37,6 +37,7 @@ def create_app(config_name=None):
             cors_origins = ['http://localhost:3000', 'http://127.0.0.1:3000']
     cors.init_app(app, resources={r"/api/*": {"origins": cors_origins}})
     mail.init_app(app)
+    init_redis(app)
 
     # Register blueprints
     from .api import register_blueprints

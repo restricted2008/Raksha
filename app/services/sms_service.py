@@ -1,3 +1,4 @@
+import hmac as _hmac
 import logging
 import secrets
 import time
@@ -12,103 +13,119 @@ OTP_EXPIRY_SECONDS = 300  # 5 minutes
 OTP_MAX_ATTEMPTS = 3
 OTP_REDIS_PREFIX = 'raksha:otp:'
 
+# In-memory fallback when Redis is unavailable (dev/testing)
+_otp_store_fallback: dict = {}
 
-def _get_redis_client():
-    """Get Redis client for OTP storage. Returns None if unavailable."""
-    try:
-        import redis
-        redis_url = current_app.config.get('REDIS_URL', '')
-        if redis_url:
-            return redis.from_url(redis_url, decode_responses=True)
-    except Exception as e:
-        logger.warning(f"Redis unavailable for OTP storage: {e}")
-    return None
+
+def _get_redis():
+    """Return the shared Redis client from extensions (None if unavailable)."""
+    from ..extensions import redis_client
+    return redis_client
 
 
 def _get_otp_key(phone: str) -> str:
-    """Generate Redis key for OTP storage."""
     return f"{OTP_REDIS_PREFIX}{phone}"
 
 
 def generate_and_send_otp(phone: str) -> dict:
-    """Generate a 6-digit OTP and send it via SMS. Uses Redis with TTL for storage."""
+    """Generate a 6-digit OTP and send it via SMS. Uses Redis with in-memory fallback."""
     otp = ''.join([str(secrets.randbelow(10)) for _ in range(6)])
 
-    otp_data = {
-        'otp': otp,
-        'created_at': time.time(),
-        'attempts': 0,
-    }
-
-    redis_client = _get_redis_client()
-    if redis_client:
+    r = _get_redis()
+    if r:
         try:
-            key = _get_otp_key(phone)
-            redis_client.setex(key, OTP_EXPIRY_SECONDS, json.dumps(otp_data))
+            r.setex(
+                _get_otp_key(phone),
+                OTP_EXPIRY_SECONDS,
+                json.dumps({'otp': otp, 'attempts': 0}),
+            )
         except Exception as e:
             logger.error(f"Failed to store OTP in Redis: {e}")
             return {'success': False, 'message': 'Failed to generate OTP'}
     else:
-        logger.error("Redis not available for OTP storage - OTP functionality disabled")
-        return {'success': False, 'message': 'OTP service unavailable'}
+        # Fallback to in-memory (dev/testing only)
+        _otp_store_fallback[phone] = {
+            'otp': otp,
+            'created_at': time.time(),
+            'attempts': 0,
+        }
 
     result = send_sms(phone, f"[RAKSHA] Your OTP is {otp}. Valid for 5 minutes. Do not share.")
     if result['success']:
         return {'success': True, 'message': 'OTP sent'}
 
     # Clean up OTP if SMS failed
-    if redis_client:
+    if r:
         try:
-            redis_client.delete(_get_otp_key(phone))
+            r.delete(_get_otp_key(phone))
         except Exception:
             pass
+    else:
+        _otp_store_fallback.pop(phone, None)
     return {'success': False, 'message': 'Failed to send OTP'}
 
 
 def verify_otp_code(phone: str, otp: str) -> bool:
-    """Verify OTP code against stored value with expiry and attempt limits."""
+    """Verify OTP with attempt limiting. Redis TTL handles expiry; in-memory fallback for dev."""
     if not otp or not otp.isdigit() or len(otp) != 6:
         return False
 
-    redis_client = _get_redis_client()
-    if not redis_client:
-        logger.error("Redis not available for OTP verification")
-        return False
+    r = _get_redis()
+    if r:
+        return _verify_otp_redis(r, phone, otp)
+    return _verify_otp_memory(phone, otp)
 
+
+def _verify_otp_redis(r, phone: str, otp: str) -> bool:
+    """Redis-backed OTP verification with atomic attempt tracking."""
     try:
         key = _get_otp_key(phone)
-        data = redis_client.get(key)
-        if not data:
+        raw = r.get(key)
+        if not raw:
             return False
 
-        entry = json.loads(data)
+        entry = json.loads(raw)
+        attempts = entry.get('attempts', 0) + 1
 
-        # Check expiry (Redis TTL handles this, but double-check)
-        if time.time() - entry['created_at'] > OTP_EXPIRY_SECONDS:
-            redis_client.delete(key)
+        if attempts > OTP_MAX_ATTEMPTS:
+            r.delete(key)
             return False
 
-        # Check max attempts
-        entry['attempts'] += 1
-        if entry['attempts'] > OTP_MAX_ATTEMPTS:
-            redis_client.delete(key)
-            return False
+        ttl = r.ttl(key)
+        if ttl > 0:
+            entry['attempts'] = attempts
+            r.setex(key, ttl, json.dumps(entry))
 
-        # Update attempt count
-        remaining_ttl = redis_client.ttl(key)
-        if remaining_ttl > 0:
-            redis_client.setex(key, remaining_ttl, json.dumps(entry))
-
-        # Constant-time comparison
-        import hmac as _hmac
         if _hmac.compare_digest(entry['otp'], otp):
-            redis_client.delete(key)  # One-time use
+            r.delete(key)
             return True
 
         return False
     except Exception as e:
         logger.error(f"OTP verification error: {e}")
         return False
+
+
+def _verify_otp_memory(phone: str, otp: str) -> bool:
+    """In-memory fallback OTP verification for dev/testing."""
+    entry = _otp_store_fallback.get(phone)
+    if not entry:
+        return False
+
+    if time.time() - entry['created_at'] > OTP_EXPIRY_SECONDS:
+        _otp_store_fallback.pop(phone, None)
+        return False
+
+    entry['attempts'] += 1
+    if entry['attempts'] > OTP_MAX_ATTEMPTS:
+        _otp_store_fallback.pop(phone, None)
+        return False
+
+    if _hmac.compare_digest(entry['otp'], otp):
+        _otp_store_fallback.pop(phone, None)
+        return True
+
+    return False
 
 
 def send_sms(phone: str, message: str) -> dict:

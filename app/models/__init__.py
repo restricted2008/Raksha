@@ -6,7 +6,7 @@ from .ngo_partner import NgoPartner, OrganizationType
 from .abuse_flag import AbuseFlag, FlagType
 from .alert_log import AlertLog, AlertChannel, AlertStatus
 from .blockchain import EvidenceBlock, BlockchainAuditLog, BlockStatus
-from .volunteer import Volunteer, VolunteerStatus
+from .volunteer import Volunteer, VolunteerStatus, VolunteerResponse
 from .permissions import (
     Role, Permission, UserRole, PermissionLog,
     ROLE_PERMISSIONS
@@ -17,6 +17,6 @@ __all__ = [
     'Evidence', 'EvidenceType', 'NgoPartner', 'OrganizationType',
     'AbuseFlag', 'FlagType', 'AlertLog', 'AlertChannel', 'AlertStatus',
     'EvidenceBlock', 'BlockchainAuditLog', 'BlockStatus',
-    'Volunteer', 'VolunteerStatus',
+    'Volunteer', 'VolunteerStatus', 'VolunteerResponse',
     'Role', 'Permission', 'UserRole', 'PermissionLog', 'ROLE_PERMISSIONS',
 ]

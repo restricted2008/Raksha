@@ -183,6 +183,48 @@ def send_sos_alert_to_volunteers(incident: dict, volunteers: list) -> list:
     return results
 
 
+def send_incident_update(incident_id: str, status: str, message: str) -> list:
+    """
+    Notify emergency contacts of an incident status change (e.g. cancelled, resolved).
+    Returns list of push results.
+    """
+    from ..extensions import db
+    from ..models import Incident, EmergencyContact
+
+    try:
+        incident = db.session.get(Incident, incident_id)
+        if not incident:
+            return []
+
+        contacts = EmergencyContact.query.filter_by(user_id=incident.user_id).all()
+        if not contacts:
+            return []
+
+        title = "RAKSHA Update"
+        data = {
+            'type': 'incident_update',
+            'incident_id': incident_id,
+            'status': status,
+        }
+
+        results = []
+        for contact in contacts:
+            fcm_token = getattr(contact, 'fcm_token', None)
+            if not fcm_token:
+                continue
+            result = send_push_notification(fcm_token, title, message, data)
+            result['contact_id'] = getattr(contact, 'id', None)
+            results.append(result)
+
+        logger.info(
+            f"Incident update ({status}) sent to {len(results)} contacts for {incident_id}"
+        )
+        return results
+    except Exception as e:
+        logger.error(f"send_incident_update failed for {incident_id}: {e}")
+        return []
+
+
 def update_fcm_token(user_id: str, fcm_token: str) -> bool:
     """Update FCM token for a user (and their volunteer profile if exists)."""
     from ..extensions import db
