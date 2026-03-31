@@ -1,4 +1,7 @@
-def register_blueprints(app):
+from flask import Flask
+
+
+def register_blueprints(app: Flask) -> None:
     """Register all API blueprints."""
     from .sos import sos_bp
     from .users import users_bp

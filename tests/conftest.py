@@ -34,11 +34,15 @@ def db(app):
 
 @pytest.fixture
 def sample_user(app, db):
-    """Create a sample user."""
+    """Create a sample user with the standard USER role (grants sos_trigger, contact_manage, etc.)."""
     from app.models import User
+    from app.models.permissions import UserRole, Role
     with app.app_context():
         user = User(name='Test User', phone='9876543210', is_verified=True)
         db.session.add(user)
+        db.session.flush()  # get user.id before committing
+        user_role = UserRole(user_id=user.id, role=Role.USER, is_active=True, is_verified=True)
+        db.session.add(user_role)
         db.session.commit()
         db.session.refresh(user)
         return user
