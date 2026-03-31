@@ -1,0 +1,373 @@
+{
+  "info": {
+    "name": "RAKSHA SOS — Full API",
+    "_postman_id": "raksha-sos-api-v1",
+    "description": "Complete API collection for RAKSHA SOS platform.\n\n**Quick Start:**\n1. Start stack: `make dev`\n2. Set `base_url` variable to `http://localhost:5000`\n3. Run **Register User** → copy token → set `jwt_token` variable\n4. Test any endpoint\n\n**Demo flow:**\n`GET /simulate-call?phone=9999999999` → triggers full SOS pipeline",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000", "type": "string" },
+    { "key": "jwt_token", "value": "", "type": "string" },
+    { "key": "phone", "value": "9876543210", "type": "string" },
+    { "key": "incident_id", "value": "", "type": "string" }
+  ],
+  "item": [
+
+    {
+      "name": "🏥 Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health",
+            "description": "System health — DB, Redis, Blockchain status"
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "👤 Users / Auth",
+      "item": [
+        {
+          "name": "Register User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.token) { pm.collectionVariables.set('jwt_token', json.token); }",
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/users/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya Sharma\",\n  \"phone\": \"9876543210\",\n  \"aadhaar\": \"123456789012\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Send OTP",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/users/send-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify OTP / Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.access_token) {",
+                  "  pm.collectionVariables.set('jwt_token', json.access_token);",
+                  "  console.log('Token saved:', json.access_token.substring(0,40) + '...');",
+                  "}",
+                  "pm.test('Got token', () => pm.expect(json.access_token).to.exist);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/api/users/verify-otp",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"otp\": \"123456\"\n}"
+            },
+            "description": "OTP 123456 works in dev (mock mode)"
+          }
+        },
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/users/profile"
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/api/users/profile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Priya Sharma Updated\"\n}"
+            }
+          }
+        },
+        {
+          "name": "My Roles & Permissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/permissions/my-roles"
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🚨 SOS",
+      "item": [
+        {
+          "name": "Simulate Missed Call (DEMO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 202', () => pm.response.to.have.status(202));",
+                  "console.log('Watch server logs for real-time SOS flow!');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/simulate-call?phone=9876543210",
+              "host": ["{{base_url}}"],
+              "path": ["simulate-call"],
+              "query": [{ "key": "phone", "value": "9876543210" }]
+            },
+            "description": "⭐ KEY DEMO ENDPOINT\nTriggers full: Missed Call → Exotel Webhook → SOS Incident → Alerts\nWatch terminal logs for live telecom simulation output"
+          }
+        },
+        {
+          "name": "Exotel Webhook (Raw)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "url": "{{base_url}}/api/sos",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "CallSid", "value": "CA1234567890ABCDEF" },
+                { "key": "CallFrom", "value": "+919876543210" },
+                { "key": "From", "value": "+919876543210" },
+                { "key": "To", "value": "08047192589" },
+                { "key": "Direction", "value": "inbound" },
+                { "key": "Status", "value": "no-answer" },
+                { "key": "CallStatus", "value": "no-answer" },
+                { "key": "CircleName", "value": "MH" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "App SOS Trigger (Authenticated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.incident_id) { pm.collectionVariables.set('incident_id', json.incident_id); }",
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/api/sos/trigger",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 19.0760,\n  \"longitude\": 72.8777\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Incident Status",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/sos/status/{{incident_id}}"
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "📞 Emergency Contacts",
+      "item": [
+        {
+          "name": "List Contacts",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/contacts"
+          }
+        },
+        {
+          "name": "Add Contact",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/api/contacts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Rahul Sharma\",\n  \"phone\": \"9876543211\",\n  \"relationship\": \"Brother\",\n  \"is_primary\": true,\n  \"email\": \"rahul@example.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Contact",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/contacts/CONTACT_ID_HERE"
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "⛓️ Blockchain",
+      "item": [
+        {
+          "name": "Get Full Chain",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/blockchain/chain",
+            "description": "Returns all blocks in the evidence ledger"
+          }
+        },
+        {
+          "name": "Verify Chain Integrity",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/blockchain/verify",
+            "description": "Validates SHA-256 hash chain — detects tampering"
+          }
+        },
+        {
+          "name": "Chain Stats",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/blockchain/stats"
+          }
+        },
+        {
+          "name": "Get Block by Index",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/blockchain/block/0",
+            "description": "Block 0 = genesis block"
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "📊 Dashboard",
+      "item": [
+        {
+          "name": "Stats Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/dashboard/stats"
+          }
+        },
+        {
+          "name": "List Incidents",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/dashboard/incidents?page=1&per_page=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "dashboard", "incidents"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "per_page", "value": "10" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🗺️ Heatmap",
+      "item": [
+        {
+          "name": "Get Incident Heatmap",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/heatmap"
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🏛️ NGO Partners",
+      "item": [
+        {
+          "name": "List NGO Partners",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/ngo"
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "📄 FIR",
+      "item": [
+        {
+          "name": "Compile FIR",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{base_url}}/api/fir/compile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"incident_id\": \"{{incident_id}}\"\n}"
+            }
+          }
+        }
+      ]
+    }
+
+  ]
+}

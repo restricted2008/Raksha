@@ -1,0 +1,108 @@
+version: '3.8'
+
+# ── RAKSHA Full Dev Stack ──────────────────────────────────────────────────
+# Runs: PostgreSQL + Redis + Flask/Gunicorn + Celery Worker
+# Start with:  make dev   OR   docker compose -f docker-compose.dev.yml up --build
+# ──────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Flask API (Gunicorn) ──────────────────────────────────────────────
+  web:
+    build: .
+    container_name: raksha_web
+    restart: unless-stopped
+    env_file: .env.dev
+    environment:
+      - DATABASE_URL=postgresql://raksha:rakshadev@db:5432/raksha_db
+      - REDIS_URL=redis://redis:6379/0
+      - RATELIMIT_STORAGE_URL=redis://redis:6379/0
+      - BASE_URL=http://localhost:5000
+      - FLASK_ENV=development
+    ports:
+      - "5000:5000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./logs:/app/logs
+      - ./uploads:/app/uploads
+    command: ["bash", "scripts/entrypoint.sh"]
+    networks:
+      - raksha_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── Celery Worker ─────────────────────────────────────────────────────
+  celery:
+    build: .
+    container_name: raksha_celery
+    restart: unless-stopped
+    env_file: .env.dev
+    environment:
+      - DATABASE_URL=postgresql://raksha:rakshadev@db:5432/raksha_db
+      - REDIS_URL=redis://redis:6379/0
+      - FLASK_ENV=development
+    command: celery -A wsgi.celery_app worker --loglevel=info --concurrency=2
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - raksha_net
+
+  # ── PostgreSQL ────────────────────────────────────────────────────────
+  db:
+    image: postgres:15-alpine
+    container_name: raksha_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: raksha_db
+      POSTGRES_USER: raksha
+      POSTGRES_PASSWORD: rakshadev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U raksha -d raksha_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - raksha_net
+
+  # ── Redis ─────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: raksha_redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_dev:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - raksha_net
+
+volumes:
+  postgres_dev:
+  redis_dev:
+
+networks:
+  raksha_net:
+    driver: bridge

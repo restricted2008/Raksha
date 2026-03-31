@@ -10,6 +10,7 @@ from app.models import (  # noqa: E402
     User, EmergencyContact, NgoPartner, OrganizationType,
     Incident, IncidentStatus, TriggerType
 )
+from app.models.permissions import UserRole, Role  # noqa: E402
 
 
 def seed():
@@ -31,8 +32,11 @@ def seed():
                 u = User(**u_data)
                 db.session.add(u)
                 db.session.flush()
+                # Assign role: admin users get ADMIN role, others get USER role
+                role = Role.ADMIN if u_data.get('is_admin') else Role.USER
+                db.session.add(UserRole(user_id=u.id, role=role, is_active=True, is_verified=True))
                 created_users.append(u)
-                print(f"  Created user: {u.name} ({u.phone})")
+                print(f"  Created user: {u.name} ({u.phone}) [{role.value}]")
 
         # ── Emergency Contacts for first user ──
         if created_users:
