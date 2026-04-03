@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | NGO Portal | RAKSHA</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0a0a0a;
+            --bg-surface: #111111;
+            --bg-elevated: #1a1a1a;
+            --border-subtle: #2a2a2a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --text-muted: #666666;
+            --ngo-accent: #22c55e;
+            --ngo-accent-glow: rgba(34, 197, 94, 0.4);
+            --ngo-secondary: #16a34a;
+            --accent-primary: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            padding: 20px;
+        }
+        .page-wrapper {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 40px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+        }
+        .logo {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        .logo-icon {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, var(--ngo-accent), var(--ngo-secondary));
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            color: white;
+            margin: 0 auto 16px;
+            box-shadow: 0 0 40px var(--ngo-accent-glow);
+        }
+        .logo h1 { font-size: 28px; color: var(--ngo-accent); margin-bottom: 4px; }
+        .logo p { font-size: 14px; color: var(--text-muted); }
+        .form-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            background: var(--bg-elevated);
+            padding: 4px;
+            border-radius: 10px;
+        }
+        .form-tab {
+            flex: 1;
+            padding: 12px;
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .form-tab.active {
+            background: var(--ngo-accent);
+            color: white;
+        }
+        .form-group { margin-bottom: 16px; }
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+        .form-input, .form-select {
+            width: 100%;
+            padding: 12px 16px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--ngo-accent);
+            box-shadow: 0 0 0 3px var(--ngo-accent-glow);
+        }
+        .btn-submit {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, var(--ngo-accent), var(--ngo-secondary));
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+        .btn-submit:hover { box-shadow: 0 8px 24px var(--ngo-accent-glow); }
+        .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+        .error-message {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--accent-primary);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            display: none;
+        }
+        .error-message.show { display: block; }
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--ngo-accent);
+            margin: 24px 0 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 24px 0;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-subtle);
+        }
+        .divider span { padding: 0 16px; }
+        .links { text-align: center; }
+        .links a { color: var(--ngo-accent); text-decoration: none; font-size: 14px; }
+        .note { margin-top: 16px; font-size: 12px; color: var(--text-muted); text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="page-wrapper">
+        <div class="logo">
+            <div class="logo-icon"><i class="fas fa-hand-holding-heart"></i></div>
+            <h1>RAKSHA</h1>
+            <p>NGO Partner Portal</p>
+        </div>
+        
+        <div class="form-tabs">
+            <button class="form-tab active" data-tab="login">Sign In</button>
+            <button class="form-tab" data-tab="register">Register Organization</button>
+        </div>
+        
+        <div class="error-message" id="errorMessage"></div>
+        
+        <!-- LOGIN FORM -->
+        <form id="loginForm">
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-input" id="loginEmail" placeholder="you@ngo.org" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <input type="password" class="form-input" id="loginPassword" placeholder="Password" required>
+            </div>
+            <button type="submit" class="btn-submit" id="loginBtn">Sign In</button>
+        </form>
+        
+        <!-- REGISTER FORM -->
+        <form id="registerForm" style="display:none;">
+            <div class="section-title">Organization Details</div>
+            <div class="form-group">
+                <label class="form-label">Organization Name</label>
+                <input type="text" class="form-input" id="regOrgName" placeholder="NGO Name" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Registration Number</label>
+                <input type="text" class="form-input" id="regRegNum" placeholder="NGO-XX-XXXXX" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Organization Email</label>
+                <input type="email" class="form-input" id="regOrgEmail" placeholder="contact@ngo.org" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Organization Phone</label>
+                <input type="tel" class="form-input" id="regOrgPhone" placeholder="+91 XXXXX XXXXX" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Address</label>
+                <input type="text" class="form-input" id="regAddress" placeholder="Full Address" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">City</label>
+                <input type="text" class="form-input" id="regCity" placeholder="City" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">State</label>
+                <input type="text" class="form-input" id="regState" placeholder="State" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Pincode</label>
+                <input type="text" class="form-input" id="regPincode" placeholder="Pincode" required>
+            </div>
+            
+            <div class="section-title">Admin Account</div>
+            <div class="form-group">
+                <label class="form-label">Your Name</label>
+                <input type="text" class="form-input" id="regAdminName" placeholder="Your Name" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Your Email</label>
+                <input type="email" class="form-input" id="regAdminEmail" placeholder="admin@ngo.org" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Your Phone</label>
+                <input type="tel" class="form-input" id="regAdminPhone" placeholder="+91 XXXXX XXXXX" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <input type="password" class="form-input" id="regPassword" placeholder="Min 8 characters" required minlength="8">
+            </div>
+            <button type="submit" class="btn-submit" id="regBtn">Register Organization</button>
+            <p class="note">Registration requires admin verification before access is granted.</p>
+        </form>
+        
+        <div class="divider"><span>or</span></div>
+        
+        <div class="demo-section">
+            <p class="demo-title"><i class="fas fa-flask"></i> Demo Access</p>
+            <p class="demo-desc">For demonstration purposes, access the dashboard directly:</p>
+            <a href="/ngo/dashboard" class="btn-demo"><i class="fas fa-desktop"></i> Enter Demo Dashboard</a>
+        </div>
+        
+        <div class="divider"><span>other portals</span></div>
+        <div class="links">
+            <a href="/govt/">Government Portal</a> &nbsp;|&nbsp; <a href="/">Main Portal</a>
+        </div>
+    </div>
+    
+    <style>
+        .demo-section {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .demo-title {
+            font-weight: 600;
+            color: var(--ngo-accent);
+            margin-bottom: 8px;
+        }
+        .demo-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+        .btn-demo {
+            display: inline-block;
+            padding: 12px 24px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--ngo-accent);
+            border-radius: 8px;
+            color: var(--ngo-accent);
+            font-weight: 600;
+            font-size: 14px;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .btn-demo:hover {
+            background: var(--ngo-accent);
+            color: white;
+        }
+    </style>
+    
+    <script>
+        const API = '/api/ngo-portal';
+        
+        document.querySelectorAll('.form-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.form-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                const isLogin = tab.dataset.tab === 'login';
+                document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none';
+                document.getElementById('registerForm').style.display = isLogin ? 'none' : 'block';
+                document.getElementById('errorMessage').classList.remove('show');
+            });
+        });
+        
+        function showError(msg) {
+            const el = document.getElementById('errorMessage');
+            el.textContent = msg;
+            el.classList.add('show');
+        }
+        
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('loginBtn');
+            btn.disabled = true;
+            btn.textContent = 'Signing in...';
+            try {
+                const res = await fetch(`${API}/auth/login`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        email: document.getElementById('loginEmail').value,
+                        password: document.getElementById('loginPassword').value
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    localStorage.setItem('ngo_token', data.token);
+                    localStorage.setItem('ngo_user', JSON.stringify(data.user));
+                    localStorage.setItem('ngo_org', JSON.stringify(data.organization));
+                    window.location.href = '/api/ngo-portal/dashboard';
+                } else {
+                    showError(data.error || 'Login failed');
+                }
+            } catch (err) {
+                showError('Connection error');
+            }
+            btn.disabled = false;
+            btn.textContent = 'Sign In';
+        });
+        
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('regBtn');
+            btn.disabled = true;
+            btn.textContent = 'Registering...';
+            try {
+                const res = await fetch(`${API}/org/register`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        organization: {
+                            name: document.getElementById('regOrgName').value,
+                            registration_number: document.getElementById('regRegNum').value,
+                            email: document.getElementById('regOrgEmail').value,
+                            phone: document.getElementById('regOrgPhone').value,
+                            address: document.getElementById('regAddress').value,
+                            city: document.getElementById('regCity').value,
+                            state: document.getElementById('regState').value,
+                            pincode: document.getElementById('regPincode').value
+                        },
+                        admin: {
+                            name: document.getElementById('regAdminName').value,
+                            email: document.getElementById('regAdminEmail').value,
+                            phone: document.getElementById('regAdminPhone').value,
+                            password: document.getElementById('regPassword').value
+                        }
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert('Registration successful! Please wait for admin verification.');
+                    document.querySelector('[data-tab="login"]').click();
+                } else {
+                    showError(data.error || 'Registration failed');
+                }
+            } catch (err) {
+                showError('Connection error');
+            }
+            btn.disabled = false;
+            btn.textContent = 'Register Organization';
+        });
+        
+        if (localStorage.getItem('ngo_token')) {
+            window.location.href = '/api/ngo-portal/dashboard';
+        }
+    </script>
+</body>
+</html>

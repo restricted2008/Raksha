@@ -19,7 +19,12 @@ class Config:
 
     # Redis
     REDIS_URL = os.environ.get('REDIS_URL', 'redis://localhost:6379/0')
-    RATELIMIT_STORAGE_URL = os.environ.get('REDIS_URL', 'memory://')
+    # Flask-Limiter expects RATELIMIT_STORAGE_URI; keep URL alias for backward compatibility
+    RATELIMIT_STORAGE_URI = os.environ.get(
+        'RATELIMIT_STORAGE_URI',
+        os.environ.get('RATELIMIT_STORAGE_URL', os.environ.get('REDIS_URL', 'memory://')),
+    )
+    RATELIMIT_STORAGE_URL = RATELIMIT_STORAGE_URI
 
     # SMS - MSG91
     MSG91_API_KEY = os.environ.get('MSG91_API_KEY', '')
@@ -33,8 +38,17 @@ class Config:
     EXOTEL_TOKEN = os.environ.get('EXOTEL_TOKEN', '')
     EXOTEL_VIRTUAL_NUMBER = os.environ.get('EXOTEL_VIRTUAL_NUMBER', '')
 
+    # Twilio (voice webhook)
+    TWILIO_ACCOUNT_SID = os.environ.get('TWILIO_ACCOUNT_SID', '')
+    TWILIO_AUTH_TOKEN = os.environ.get('TWILIO_AUTH_TOKEN', '')
+    TWILIO_PHONE_NUMBER = os.environ.get('TWILIO_PHONE_NUMBER', '')
+
     # KooKoo (fallback IVR)
     KOOKOO_API_KEY = os.environ.get('KOOKOO_API_KEY', '')
+    SOS_VOICE_PROVIDER_ORDER = os.environ.get(
+        'SOS_VOICE_PROVIDER_ORDER',
+        'twilio,kookoo',
+    )
 
     # Azure Blob Storage
     AZURE_STORAGE_CONNECTION_STRING = os.environ.get('AZURE_STORAGE_CONNECTION_STRING', '')
@@ -60,6 +74,7 @@ class Config:
     # Location Services
     OPENCELLID_API_KEY = os.environ.get('OPENCELLID_API_KEY', '')
     GOOGLE_GEOLOCATION_API_KEY = os.environ.get('GOOGLE_GEOLOCATION_API_KEY', '')
+    GOOGLE_PLACES_API_KEY = os.environ.get('GOOGLE_PLACES_API_KEY', '')
 
     # Mail
     MAIL_SERVER = os.environ.get('SMTP_HOST', 'smtp.gmail.com')
@@ -73,11 +88,24 @@ class Config:
     ENCRYPTION_KEY = os.environ.get('ENCRYPTION_KEY', '')
 
     # NGO Alerts
-    NGO_ALERT_EMAILS = os.environ.get('NGO_ALERT_EMAILS', '').split(',')
+    NGO_ALERT_EMAILS = [e.strip() for e in os.environ.get('NGO_ALERT_EMAILS', '').split(',') if e.strip()]
 
     # Rate limiting
     RATE_LIMIT_PER_MINUTE = int(os.environ.get('RATE_LIMIT_PER_MINUTE', 60))
     RATELIMIT_DEFAULT = f"{os.environ.get('RATE_LIMIT_PER_MINUTE', 60)}/minute"
+
+    # Development QoL
+    DEV_FIXED_OTP = os.environ.get('DEV_FIXED_OTP', '')
+    ENABLE_DEMO_MODE = os.environ.get('ENABLE_DEMO_MODE', 'false').lower() == 'true'
+    ALLOW_LOCAL_STORAGE_FALLBACK = (
+        os.environ.get('ALLOW_LOCAL_STORAGE_FALLBACK', 'false').lower() == 'true'
+    )
+
+    # Integration reliability
+    APP_SOS_IDEMPOTENCY_TTL_SECONDS = int(os.environ.get('APP_SOS_IDEMPOTENCY_TTL_SECONDS', 300))
+    WEBHOOK_SOS_IDEMPOTENCY_TTL_SECONDS = int(
+        os.environ.get('WEBHOOK_SOS_IDEMPOTENCY_TTL_SECONDS', 86400)
+    )
 
     # Logging
     LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO')
@@ -100,7 +128,11 @@ class DevelopmentConfig(Config):
     """Development configuration."""
     DEBUG = True
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', 'sqlite:///raksha_dev.db')
-    RATELIMIT_STORAGE_URL = 'memory://'
+    RATELIMIT_STORAGE_URI = os.environ.get('RATELIMIT_STORAGE_URI', 'memory://')
+    RATELIMIT_STORAGE_URL = RATELIMIT_STORAGE_URI
+    ENABLE_DEMO_MODE = os.environ.get('ENABLE_DEMO_MODE', 'true').lower() == 'true'
+    ALLOW_LOCAL_STORAGE_FALLBACK = True
+    MAIL_SUPPRESS_SEND = True  # Prevent SMTP errors in dev/demo
 
 
 class TestingConfig(Config):
@@ -109,11 +141,14 @@ class TestingConfig(Config):
     DEBUG = True
     SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
     SQLALCHEMY_ENGINE_OPTIONS = {}  # SQLite does not support pool_size/max_overflow
-    RATELIMIT_STORAGE_URL = 'memory://'
+    RATELIMIT_STORAGE_URI = 'memory://'
+    RATELIMIT_STORAGE_URL = RATELIMIT_STORAGE_URI
     RATELIMIT_ENABLED = False
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
     WTF_CSRF_ENABLED = False
     MAIL_SUPPRESS_SEND = True
+    ENABLE_DEMO_MODE = True
+    ALLOW_LOCAL_STORAGE_FALLBACK = True
 
 
 class StagingConfig(Config):
@@ -127,11 +162,19 @@ class ProductionConfig(Config):
     DEBUG = False
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', '')
     RATELIMIT_DEFAULT = "30/minute"
-    RATELIMIT_STORAGE_URL = os.environ.get('REDIS_URL', 'redis://redis:6379/0')
+    RATELIMIT_STORAGE_URI = os.environ.get(
+        'RATELIMIT_STORAGE_URI',
+        os.environ.get('RATELIMIT_STORAGE_URL', os.environ.get('REDIS_URL', 'redis://redis:6379/0')),
+    )
+    RATELIMIT_STORAGE_URL = RATELIMIT_STORAGE_URI
     SESSION_COOKIE_SECURE = True
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
     PREFERRED_URL_SCHEME = 'https'
+    ENABLE_DEMO_MODE = os.environ.get('ENABLE_DEMO_MODE', 'false').lower() == 'true'
+    ALLOW_LOCAL_STORAGE_FALLBACK = (
+        os.environ.get('ALLOW_LOCAL_STORAGE_FALLBACK', 'false').lower() == 'true'
+    )
 
 
 config = {

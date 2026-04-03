@@ -3,57 +3,116 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RAKSHA — FIR Evidence Report</title>
+  <title>RAKSHA — Blockchain Evidence Report</title>
 </head>
 <body style="margin:0;padding:0;background-color:#0a0e1a;font-family:'Courier New',Courier,monospace;">
 
-  <!-- Wrapper -->
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#0a0e1a;">
     <tr>
       <td align="center" style="padding:24px 12px;">
 
-        <!-- Card -->
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0"
-               style="max-width:600px;width:100%;background-color:#0f1525;border-radius:8px;
+        <table role="presentation" width="680" cellpadding="0" cellspacing="0"
+               style="max-width:680px;width:100%;background-color:#0f1525;border-radius:8px;
                       overflow:hidden;border:1px solid #1e3a5f;">
 
-          <!-- ── Header ── -->
+          <!-- Header -->
           <tr>
             <td style="background:linear-gradient(135deg,#0f2a4a,#1e3a5f);padding:28px 32px;">
               <p style="margin:0;font-size:10px;color:#60a5fa;letter-spacing:0.15em;text-transform:uppercase;">
                 OFFICIAL DOCUMENT — HANDLE WITH CARE
               </p>
-              <h1 style="margin:8px 0 4px;font-size:20px;font-weight:800;color:#ffffff;letter-spacing:0.03em;">
-                🔒 RAKSHA — First Information Report
-              </h1>
+                <h1 style="margin:8px 0 4px;font-size:20px;font-weight:800;color:#ffffff;letter-spacing:0.03em;">
+                  RAKSHA — Blockchain Evidence Report
+                </h1>
               <p style="margin:0;font-size:13px;color:#93c5fd;">
                 Evidence Package &amp; Chain of Custody Report
               </p>
-              <p style="margin:10px 0 0;font-size:11px;color:#64748b;">
-                Generated: <strong style="color:#94a3b8;">{{ generated_at }}</strong>
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:12px;">
+                <tr>
+                  <td style="font-size:11px;color:#64748b;padding-right:24px;">
+                    Evidence No: <strong style="color:#94a3b8;">{{ fir_number }}</strong>
+                  </td>
+                  <td style="font-size:11px;color:#64748b;">
+                    Generated: <strong style="color:#94a3b8;">{{ generated_at }}</strong>
+                  </td>
+                </tr>
+              </table>
+              <!-- Admissibility badge -->
+              <p style="margin:12px 0 0;">
+                {% if court_admissible %}
+                  <span style="display:inline-block;background:rgba(52,211,153,0.15);
+                               border:1px solid #34d399;border-radius:4px;padding:3px 10px;
+                               font-size:11px;font-weight:700;color:#34d399;letter-spacing:0.08em;">
+                    ✔ COURT ADMISSIBLE
+                  </span>
+                {% else %}
+                  <span style="display:inline-block;background:rgba(248,113,113,0.15);
+                               border:1px solid #f87171;border-radius:4px;padding:3px 10px;
+                               font-size:11px;font-weight:700;color:#f87171;letter-spacing:0.08em;">
+                    ✘ NOT FULLY VERIFIED — REVIEW REQUIRED
+                  </span>
+                {% endif %}
               </p>
             </td>
           </tr>
 
-          <!-- ── Body ── -->
+          <!-- Body -->
           <tr>
             <td style="padding:28px 32px;">
 
-              <!-- ── Incident Summary ── -->
+              <!-- 1. Complainant -->
               <p style="margin:0 0 10px;font-size:11px;font-weight:700;color:#64748b;
                          text-transform:uppercase;letter-spacing:0.12em;">
-                1. Incident Summary
+                1. Complainant Details
+              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                     style="border-collapse:collapse;margin-bottom:28px;">
+                {% if user %}
+                  {% set complainant = [
+                    ('Name',    user.name),
+                    ('Phone',   user.phone),
+                    ('Email',   user.email if user.email else 'N/A'),
+                    ('Verified', 'Yes' if user.is_verified else 'No'),
+                  ] %}
+                {% else %}
+                  {% set complainant = [
+                    ('Name',    'Anonymous / Unregistered'),
+                    ('Phone',   incident.id),
+                    ('Note',    'User was not registered at time of SOS'),
+                  ] %}
+                {% endif %}
+                {% for label, value in complainant %}
+                <tr>
+                  <td style="padding:8px 12px;font-size:12px;color:#94a3b8;
+                              background:{% if loop.index is odd %}rgba(255,255,255,0.02){% else %}rgba(255,255,255,0.04){% endif %};
+                              border-bottom:1px solid rgba(255,255,255,0.05);width:40%;">
+                    {{ label }}
+                  </td>
+                  <td style="padding:8px 12px;font-size:12px;font-weight:600;color:#e2e8f0;
+                              background:{% if loop.index is odd %}rgba(255,255,255,0.02){% else %}rgba(255,255,255,0.04){% endif %};
+                              border-bottom:1px solid rgba(255,255,255,0.05);">
+                    {{ value }}
+                  </td>
+                </tr>
+                {% endfor %}
+              </table>
+
+              <!-- 2. Incident Summary -->
+              <p style="margin:0 0 10px;font-size:11px;font-weight:700;color:#64748b;
+                         text-transform:uppercase;letter-spacing:0.12em;">
+                2. Incident Summary
               </p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
                      style="border-collapse:collapse;margin-bottom:28px;">
                 {% set summary = [
                   ('Incident ID',    '#' ~ incident.id),
-                  ('Date &amp; Time', incident.created_at | string),
-                  ('Zone / Area',    incident.zone if incident.zone else 'N/A'),
-                  ('Trigger Type',   incident.trigger_type if incident.trigger_type else 'Manual SOS'),
+                  ('Date &amp; Time', incident.created_at),
+                  ('Zone / Area',    incident.zone),
+                  ('Trigger Type',   incident.trigger_type),
                   ('Status',         incident.status | upper),
                   ('Latitude',       incident.latitude | string if incident.latitude else 'N/A'),
                   ('Longitude',      incident.longitude | string if incident.longitude else 'N/A'),
+                  ('Alerts Sent',    alerts_sent | string),
                 ] %}
                 {% for label, value in summary %}
                 <tr>
@@ -71,23 +130,22 @@
                 {% endfor %}
               </table>
 
-              <!-- ── Evidence Chain ── -->
+              <!-- 3. Evidence Chain of Custody -->
               <p style="margin:0 0 10px;font-size:11px;font-weight:700;color:#64748b;
                          text-transform:uppercase;letter-spacing:0.12em;">
-                2. Evidence Chain of Custody
+                3. Evidence Chain of Custody
               </p>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
                      style="border-collapse:collapse;margin-bottom:8px;">
-                <!-- Table header -->
                 <tr style="background:rgba(96,165,250,0.12);">
                   <th style="padding:9px 10px;font-size:11px;color:#93c5fd;text-align:left;
                               border-bottom:1px solid rgba(96,165,250,0.3);width:4%;">#</th>
                   <th style="padding:9px 10px;font-size:11px;color:#93c5fd;text-align:left;
-                              border-bottom:1px solid rgba(96,165,250,0.3);width:14%;">Type</th>
+                              border-bottom:1px solid rgba(96,165,250,0.3);width:12%;">Type</th>
                   <th style="padding:9px 10px;font-size:11px;color:#93c5fd;text-align:left;
                               border-bottom:1px solid rgba(96,165,250,0.3);">SHA-256 Hash</th>
                   <th style="padding:9px 10px;font-size:11px;color:#93c5fd;text-align:left;
-                              border-bottom:1px solid rgba(96,165,250,0.3);width:18%;">Timestamp</th>
+                              border-bottom:1px solid rgba(96,165,250,0.3);width:20%;">Timestamp</th>
                   <th style="padding:9px 10px;font-size:11px;color:#93c5fd;text-align:left;
                               border-bottom:1px solid rgba(96,165,250,0.3);width:11%;">Status</th>
                 </tr>
@@ -95,14 +153,10 @@
                 <tr>
                   <td style="padding:8px 10px;font-size:11px;color:#64748b;
                               background:{% if loop.index is odd %}rgba(255,255,255,0.02){% else %}rgba(255,255,255,0.04){% endif %};
-                              border-bottom:1px solid rgba(255,255,255,0.04);">
-                    {{ loop.index }}
-                  </td>
+                              border-bottom:1px solid rgba(255,255,255,0.04);">{{ loop.index }}</td>
                   <td style="padding:8px 10px;font-size:11px;color:#94a3b8;
                               background:{% if loop.index is odd %}rgba(255,255,255,0.02){% else %}rgba(255,255,255,0.04){% endif %};
-                              border-bottom:1px solid rgba(255,255,255,0.04);">
-                    {{ ev.type }}
-                  </td>
+                              border-bottom:1px solid rgba(255,255,255,0.04);">{{ ev.type }}</td>
                   <td style="padding:8px 10px;font-size:10px;color:#6ee7b7;word-break:break-all;
                               background:{% if loop.index is odd %}rgba(255,255,255,0.02){% else %}rgba(255,255,255,0.04){% endif %};
                               border-bottom:1px solid rgba(255,255,255,0.04);font-family:'Courier New',monospace;">
@@ -110,44 +164,54 @@
                   </td>
                   <td style="padding:8px 10px;font-size:11px;color:#94a3b8;
                               background:{% if loop.index is odd %}rgba(255,255,255,0.02){% else %}rgba(255,255,255,0.04){% endif %};
-                              border-bottom:1px solid rgba(255,255,255,0.04);">
-                    {{ ev.timestamp }}
-                  </td>
+                              border-bottom:1px solid rgba(255,255,255,0.04);">{{ ev.timestamp }}</td>
                   <td style="padding:8px 10px;font-size:10px;font-weight:700;
                               background:{% if loop.index is odd %}rgba(255,255,255,0.02){% else %}rgba(255,255,255,0.04){% endif %};
                               border-bottom:1px solid rgba(255,255,255,0.04);">
                     {% if ev.status == 'verified' %}
                       <span style="color:#34d399;">✔ VERIFIED</span>
-                    {% elif ev.status == 'pending' %}
-                      <span style="color:#fbbf24;">⏳ PENDING</span>
+                    {% elif ev.status == 'not_on_chain' %}
+                      <span style="color:#fbbf24;">⏳ NOT ON CHAIN</span>
+                    {% elif ev.status == 'tampered' %}
+                      <span style="color:#f87171;">✘ TAMPERED</span>
                     {% else %}
-                      <span style="color:#f87171;">✘ {{ ev.status | upper }}</span>
+                      <span style="color:#94a3b8;">? {{ ev.status | upper }}</span>
                     {% endif %}
                   </td>
                 </tr>
                 {% else %}
                 <tr>
                   <td colspan="5" style="padding:16px;text-align:center;font-size:12px;color:#475569;">
-                    No evidence entries recorded.
+                    No evidence entries recorded for this incident.
                   </td>
                 </tr>
                 {% endfor %}
               </table>
-              <p style="margin:4px 0 28px;font-size:10px;color:#475569;font-style:italic;">
-                Total evidence items: {{ evidence_list | length }}
+              <!-- Blockchain status -->
+              <p style="margin:6px 0 28px;font-size:10px;color:#475569;">
+                Total evidence: {{ evidence_list | length }} &nbsp;|&nbsp;
+                Blockchain chain length: {{ blockchain.length }} blocks &nbsp;|&nbsp;
+                Chain integrity:
+                {% if blockchain.valid == true %}
+                  <span style="color:#34d399;font-weight:700;">INTACT</span>
+                {% elif blockchain.valid == false %}
+                  <span style="color:#f87171;font-weight:700;">BROKEN</span>
+                {% else %}
+                  <span style="color:#94a3b8;">UNVERIFIED</span>
+                {% endif %}
               </p>
 
-              <!-- ── Timeline ── -->
+              <!-- 4. Timeline -->
               <p style="margin:0 0 12px;font-size:11px;font-weight:700;color:#64748b;
                          text-transform:uppercase;letter-spacing:0.12em;">
-                3. Timeline of Events
+                4. Timeline of Events
               </p>
               {% if incident.timeline %}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
                      style="margin-bottom:28px;">
                 {% for event in incident.timeline %}
                 <tr>
-                  <td style="padding:6px 0;vertical-align:top;width:30%;font-size:11px;color:#64748b;">
+                  <td style="padding:6px 0;vertical-align:top;width:32%;font-size:11px;color:#64748b;">
                     {{ event.time }}
                   </td>
                   <td style="padding:6px 0 6px 12px;font-size:12px;color:#cbd5e1;
@@ -159,11 +223,11 @@
               </table>
               {% else %}
               <p style="margin:0 0 28px;font-size:12px;color:#475569;font-style:italic;">
-                Timeline data not available for this incident.
+                No timeline data available.
               </p>
               {% endif %}
 
-              <!-- ── Tamper-proof disclaimer ── -->
+              <!-- Tamper-proof disclaimer -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
                      style="margin-bottom:24px;">
                 <tr>
@@ -171,7 +235,7 @@
                               border-left:4px solid #d97706;border-radius:6px;padding:16px 20px;">
                     <p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#fbbf24;
                                text-transform:uppercase;letter-spacing:0.07em;">
-                      🔐 TAMPER-PROOF DISCLAIMER
+                      TAMPER-PROOF DISCLAIMER
                     </p>
                     <p style="margin:0;font-size:12px;color:#fde68a;line-height:1.7;">
                       This document contains cryptographic hashes generated at the time of incident.
@@ -183,18 +247,17 @@
                 </tr>
               </table>
 
-              <!-- ── Verification instructions ── -->
+              <!-- Verification instructions -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);
                               border-radius:6px;padding:16px 20px;">
                     <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#94a3b8;
                                text-transform:uppercase;letter-spacing:0.08em;">
-                      ✅ Verification Instructions
+                      Verification Instructions
                     </p>
                     <p style="margin:0 0 6px;font-size:12px;color:#64748b;line-height:1.7;">
-                      To verify evidence integrity, compare the SHA-256 hashes listed above using
-                      any standard verification tool:
+                      To verify evidence integrity, compare the SHA-256 hashes listed above:
                     </p>
                     <ul style="margin:0;padding-left:18px;font-size:12px;color:#64748b;line-height:1.9;">
                       <li><strong style="color:#94a3b8;">Linux / macOS:</strong>
@@ -205,7 +268,7 @@
                         <code style="background:rgba(0,0,0,0.3);padding:1px 6px;border-radius:3px;
                                      color:#6ee7b7;font-size:11px;">certutil -hashfile &lt;file&gt; SHA256</code>
                       </li>
-                      <li><strong style="color:#94a3b8;">Online:</strong> Any trusted SHA-256 hash checker tool.</li>
+                      <li><strong style="color:#94a3b8;">Online:</strong> Any trusted SHA-256 hash checker.</li>
                     </ul>
                   </td>
                 </tr>
@@ -214,13 +277,13 @@
             </td>
           </tr>
 
-          <!-- ── Footer ── -->
+          <!-- Footer -->
           <tr>
             <td style="background:#080b14;padding:20px 32px;border-top:1px solid rgba(255,255,255,0.06);
                         text-align:center;">
               <p style="margin:0 0 6px;font-size:11px;color:#475569;line-height:1.7;">
                 <strong style="color:#64748b;">RAKSHA Safety Platform</strong> &nbsp;|&nbsp;
-                Automated FIR Evidence Report &nbsp;|&nbsp; Zero Cost Technology
+                Evidence No: {{ fir_number }} &nbsp;|&nbsp; Zero Cost Technology
               </p>
               <p style="margin:0;font-size:10px;color:#334155;line-height:1.6;">
                 LEGAL DISCLAIMER: This report is generated automatically by the RAKSHA platform for
@@ -232,7 +295,6 @@
           </tr>
 
         </table>
-        <!-- /Card -->
 
       </td>
     </tr>

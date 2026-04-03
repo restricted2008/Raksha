@@ -1,0 +1,576 @@
+{% extends "gov/base.html" %}
+
+{% block title %}Incidents{% endblock %}
+{% block page_title %}Incident Management{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card animate-fade-in" style="margin-bottom: 24px;">
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: center;">
+        <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 200px;">
+            <select class="form-select" id="statusFilter" onchange="applyFilters()">
+                <option value="">All Statuses</option>
+                <option value="active" selected>Active</option>
+                <option value="resolved">Resolved</option>
+                <option value="cancelled">Cancelled</option>
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 200px;">
+            <select class="form-select" id="priorityFilter" onchange="applyFilters()">
+                <option value="">All Priorities</option>
+                <option value="critical">Critical</option>
+                <option value="high">High</option>
+                <option value="normal">Normal</option>
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0; flex: 2; min-width: 250px;">
+            <input type="text" class="form-input" id="searchInput" placeholder="Search by location or ID..." onkeyup="debounceSearch()">
+        </div>
+
+        <button class="btn btn-primary" onclick="applyFilters()">
+            <i class="fas fa-search"></i> Search
+        </button>
+        
+        <button class="btn btn-ghost" onclick="resetFilters()">
+            <i class="fas fa-times"></i> Reset
+        </button>
+    </div>
+</div>
+
+<!-- Incidents Table -->
+<div class="card animate-fade-in" style="--delay: 0.2s">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fas fa-list" style="color: var(--gov-accent); margin-right: 8px;"></i>
+            Incidents
+            <span id="totalCount" style="font-size: 14px; color: var(--text-muted); font-weight: normal; margin-left: 8px;"></span>
+        </h3>
+        
+        <div style="display: flex; gap: 8px;">
+            <button class="btn btn-ghost" onclick="exportIncidents()">
+                <i class="fas fa-download"></i> Export
+            </button>
+            <button class="btn btn-ghost" onclick="loadIncidents()">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 40px;">
+                        <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                    </th>
+                    <th>Incident ID</th>
+                    <th>Type</th>
+                    <th>User</th>
+                    <th>Location</th>
+                    <th>Coordinates</th>
+                    <th>Time</th>
+                    <th>Status</th>
+                    <th>Assignment</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody id="incidentsTable">
+                <tr>
+                    <td colspan="10" style="text-align: center; padding: 60px;">
+                        <div class="loading-spinner" style="margin: 0 auto;"></div>
+                        <p style="margin-top: 16px; color: var(--text-muted);">Loading incidents...</p>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-subtle);">
+        <div style="color: var(--text-muted); font-size: 14px;">
+            Showing <span id="showingFrom">0</span>-<span id="showingTo">0</span> of <span id="totalItems">0</span> incidents
+        </div>
+        
+        <div style="display: flex; gap: 8px;">
+            <button class="btn btn-ghost" id="prevBtn" onclick="prevPage()" disabled>
+                <i class="fas fa-chevron-left"></i> Previous
+            </button>
+            <span style="padding: 10px 16px; color: var(--text-secondary);">
+                Page <span id="currentPage">1</span> of <span id="totalPages">1</span>
+            </span>
+            <button class="btn btn-ghost" id="nextBtn" onclick="nextPage()" disabled>
+                Next <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Incident Detail Modal -->
+<div id="incidentModal" class="modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeModal()"></div>
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Incident Details</h3>
+            <button class="modal-close" onclick="closeModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body" id="modalBody">
+            <!-- Dynamic content -->
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost" onclick="closeModal()">Close</button>
+            <button class="btn btn-primary" id="assignBtn" onclick="openAssignModal()">
+                <i class="fas fa-user-plus"></i> Assign Case
+            </button>
+        </div>
+    </div>
+</div>
+
+<style>
+    .modal {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .modal-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.8);
+        backdrop-filter: blur(4px);
+    }
+
+    .modal-content {
+        position: relative;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 16px;
+        width: 90%;
+        max-width: 700px;
+        max-height: 90vh;
+        overflow: hidden;
+        animation: modalIn 0.3s ease;
+    }
+
+    @keyframes modalIn {
+        from {
+            opacity: 0;
+            transform: scale(0.95) translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+    }
+
+    .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 24px;
+        border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-header h3 {
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    .modal-close {
+        width: 36px;
+        height: 36px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .modal-close:hover {
+        background: var(--bg-card);
+        color: var(--text-primary);
+    }
+
+    .modal-body {
+        padding: 24px;
+        overflow-y: auto;
+        max-height: 60vh;
+    }
+
+    .modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        padding: 20px 24px;
+        border-top: 1px solid var(--border-subtle);
+    }
+
+    .detail-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+    }
+
+    .detail-item {
+        padding: 16px;
+        background: var(--bg-elevated);
+        border-radius: 8px;
+    }
+
+    .detail-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 8px;
+    }
+
+    .detail-value {
+        font-size: 15px;
+        color: var(--text-primary);
+    }
+
+    .detail-full {
+        grid-column: span 2;
+    }
+
+    .coords-link {
+        color: var(--info);
+        text-decoration: none;
+    }
+
+    .coords-link:hover {
+        text-decoration: underline;
+    }
+
+    tr.selected {
+        background: rgba(245, 158, 11, 0.1);
+    }
+
+    .action-btn {
+        padding: 6px 10px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-subtle);
+        border-radius: 6px;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .action-btn:hover {
+        background: var(--bg-card);
+        color: var(--text-primary);
+        border-color: var(--border-default);
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentPage = 1;
+    let totalPages = 1;
+    let perPage = 15;
+    let searchTimeout;
+    let selectedIncident = null;
+
+    function debounceSearch() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(applyFilters, 500);
+    }
+
+    function applyFilters() {
+        currentPage = 1;
+        loadIncidents();
+    }
+
+    function resetFilters() {
+        document.getElementById('statusFilter').value = '';
+        document.getElementById('priorityFilter').value = '';
+        document.getElementById('searchInput').value = '';
+        currentPage = 1;
+        loadIncidents();
+    }
+
+    async function loadIncidents() {
+        const status = document.getElementById('statusFilter').value;
+        const priority = document.getElementById('priorityFilter').value;
+        const search = document.getElementById('searchInput').value;
+
+        let url = `/incidents?page=${currentPage}&per_page=${perPage}`;
+        if (status) url += `&status=${status}`;
+        if (priority) url += `&priority=${priority}`;
+        if (search) url += `&search=${encodeURIComponent(search)}`;
+
+        try {
+            const data = await apiRequest(url);
+            
+            if (data && data.success) {
+                renderIncidents(data.incidents);
+                updatePagination(data);
+            }
+        } catch (err) {
+            console.error('Failed to load incidents:', err);
+            showToast('Failed to load incidents', 'error');
+        }
+    }
+
+    function renderIncidents(incidents) {
+        const tbody = document.getElementById('incidentsTable');
+        
+        if (!incidents || incidents.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="10" style="text-align: center; padding: 60px; color: var(--text-muted);">
+                        <i class="fas fa-inbox" style="font-size: 48px; margin-bottom: 16px; opacity: 0.5;"></i>
+                        <p>No incidents found</p>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        tbody.innerHTML = incidents.map(inc => `
+            <tr data-id="${inc.id}">
+                <td>
+                    <input type="checkbox" class="incident-checkbox" data-id="${inc.id}">
+                </td>
+                <td>
+                    <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--gov-accent);">
+                        ${inc.id?.slice(0, 8) || '--'}
+                    </span>
+                </td>
+                <td>
+                    <span class="badge badge-${getTypeBadge(inc.trigger_type)}">
+                        ${inc.trigger_type || 'SOS'}
+                    </span>
+                </td>
+                <td>
+                    <span style="font-size: 13px;">${inc.user_name || 'Unknown'}</span>
+                </td>
+                <td>
+                    <span style="font-size: 13px;">${inc.zone || inc.address || 'Unknown'}</span>
+                </td>
+                <td>
+                    ${inc.latitude && inc.longitude ? `
+                        <a href="https://maps.google.com/?q=${inc.latitude},${inc.longitude}" target="_blank" class="coords-link" style="font-family: 'JetBrains Mono', monospace; font-size: 11px;">
+                            ${inc.latitude.toFixed(4)}, ${inc.longitude.toFixed(4)}
+                        </a>
+                    ` : '--'}
+                </td>
+                <td>
+                    <span style="font-size: 12px; color: var(--text-secondary);">${formatDate(inc.created_at)}</span>
+                </td>
+                <td>
+                    <span class="badge badge-${getStatusBadge(inc.status)}">
+                        ${inc.status || 'unknown'}
+                    </span>
+                </td>
+                <td>
+                    ${inc.assignment ? `
+                        <span style="font-size: 12px; color: var(--success);">
+                            <i class="fas fa-user-check"></i> Assigned
+                        </span>
+                    ` : `
+                        <span style="font-size: 12px; color: var(--text-muted);">
+                            <i class="fas fa-user-clock"></i> Unassigned
+                        </span>
+                    `}
+                </td>
+                <td>
+                    <div style="display: flex; gap: 4px;">
+                        <button class="action-btn" onclick="viewIncident('${inc.id}')" title="View Details">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                        <button class="action-btn" onclick="openAssignModalDirect('${inc.id}')" title="Assign">
+                            <i class="fas fa-user-plus"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function getTypeBadge(type) {
+        const map = {
+            'app': 'info',
+            'call': 'active',
+            'sms': 'warning',
+            'shake': 'pending'
+        };
+        return map[type] || 'info';
+    }
+
+    function getStatusBadge(status) {
+        const map = {
+            'active': 'active',
+            'resolved': 'resolved',
+            'cancelled': 'pending'
+        };
+        return map[status] || 'info';
+    }
+
+    function updatePagination(data) {
+        totalPages = data.pages || 1;
+        const total = data.total || 0;
+        const from = total > 0 ? (currentPage - 1) * perPage + 1 : 0;
+        const to = Math.min(currentPage * perPage, total);
+
+        document.getElementById('currentPage').textContent = currentPage;
+        document.getElementById('totalPages').textContent = totalPages;
+        document.getElementById('showingFrom').textContent = from;
+        document.getElementById('showingTo').textContent = to;
+        document.getElementById('totalItems').textContent = total;
+        document.getElementById('totalCount').textContent = `(${total} total)`;
+
+        document.getElementById('prevBtn').disabled = currentPage <= 1;
+        document.getElementById('nextBtn').disabled = currentPage >= totalPages;
+    }
+
+    function prevPage() {
+        if (currentPage > 1) {
+            currentPage--;
+            loadIncidents();
+        }
+    }
+
+    function nextPage() {
+        if (currentPage < totalPages) {
+            currentPage++;
+            loadIncidents();
+        }
+    }
+
+    function toggleSelectAll() {
+        const checked = document.getElementById('selectAll').checked;
+        document.querySelectorAll('.incident-checkbox').forEach(cb => {
+            cb.checked = checked;
+            cb.closest('tr').classList.toggle('selected', checked);
+        });
+    }
+
+    async function viewIncident(id) {
+        try {
+            const data = await apiRequest(`/incidents/${id}`);
+            
+            if (data && data.success) {
+                selectedIncident = data.incident;
+                renderModal(data.incident);
+                document.getElementById('incidentModal').style.display = 'flex';
+            }
+        } catch (err) {
+            showToast('Failed to load incident details', 'error');
+        }
+    }
+
+    function renderModal(inc) {
+        const body = document.getElementById('modalBody');
+        body.innerHTML = `
+            <div class="detail-grid">
+                <div class="detail-item">
+                    <div class="detail-label">Incident ID</div>
+                    <div class="detail-value" style="font-family: 'JetBrains Mono', monospace;">${inc.id}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Status</div>
+                    <div class="detail-value">
+                        <span class="badge badge-${getStatusBadge(inc.status)}">${inc.status}</span>
+                    </div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Trigger Type</div>
+                    <div class="detail-value">${inc.trigger_type || 'App SOS'}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Created At</div>
+                    <div class="detail-value">${formatDate(inc.created_at)}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">User Name</div>
+                    <div class="detail-value">${inc.user_name || 'Unknown'}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">User Phone</div>
+                    <div class="detail-value">${inc.user_phone || 'Not available'}</div>
+                </div>
+                <div class="detail-item detail-full">
+                    <div class="detail-label">Location</div>
+                    <div class="detail-value">
+                        ${inc.address || inc.zone || 'Unknown location'}
+                        ${inc.latitude && inc.longitude ? `
+                            <br>
+                            <a href="https://maps.google.com/?q=${inc.latitude},${inc.longitude}" target="_blank" class="coords-link" style="font-size: 12px;">
+                                <i class="fas fa-map-marker-alt"></i> View on Google Maps (${inc.latitude.toFixed(6)}, ${inc.longitude.toFixed(6)})
+                            </a>
+                        ` : ''}
+                    </div>
+                </div>
+                ${inc.description ? `
+                    <div class="detail-item detail-full">
+                        <div class="detail-label">Description</div>
+                        <div class="detail-value">${inc.description}</div>
+                    </div>
+                ` : ''}
+                ${inc.evidence_count ? `
+                    <div class="detail-item">
+                        <div class="detail-label">Evidence Files</div>
+                        <div class="detail-value">${inc.evidence_count} files attached</div>
+                    </div>
+                ` : ''}
+                ${inc.assignment ? `
+                    <div class="detail-item detail-full" style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3);">
+                        <div class="detail-label" style="color: var(--success);">Case Assignment</div>
+                        <div class="detail-value">
+                            <strong>Assigned to:</strong> ${inc.assignment.assigned_to_name || 'Unknown'}<br>
+                            <strong>Status:</strong> ${inc.assignment.status}<br>
+                            <strong>Notes:</strong> ${inc.assignment.notes || 'None'}
+                        </div>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }
+
+    function closeModal() {
+        document.getElementById('incidentModal').style.display = 'none';
+        selectedIncident = null;
+    }
+
+    function openAssignModal() {
+        if (selectedIncident) {
+            // Redirect to assignment page with incident ID
+            window.location.href = `{{ url_for('gov_portal.gov_assignments') }}?assign=${selectedIncident.id}`;
+        }
+    }
+
+    function openAssignModalDirect(id) {
+        window.location.href = `{{ url_for('gov_portal.gov_assignments') }}?assign=${id}`;
+    }
+
+    function exportIncidents() {
+        showToast('Export feature coming soon', 'info');
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!getToken()) {
+            window.location.href = '{{ url_for("gov_portal.gov_login") }}';
+            return;
+        }
+        
+        // Check URL params for status filter
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('status')) {
+            document.getElementById('statusFilter').value = urlParams.get('status');
+        }
+        
+        loadIncidents();
+    });
+</script>
+{% endblock %}

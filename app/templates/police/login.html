@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Police Portal | RAKSHA</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0a0a0a;
+            --bg-surface: #111111;
+            --bg-elevated: #1a1a1a;
+            --border-subtle: #2a2a2a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.3);
+            --success: #22c55e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .login-container { width: 100%; max-width: 480px; }
+        .login-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 40px;
+        }
+        .logo { text-align: center; margin-bottom: 32px; }
+        .logo-icon {
+            width: 64px; height: 64px;
+            background: linear-gradient(135deg, var(--accent), #1d4ed8);
+            border-radius: 16px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 32px; color: white; margin-bottom: 16px;
+        }
+        .logo h1 { font-size: 24px; font-weight: 800; }
+        .logo h1 span { color: var(--accent); }
+        .logo p { color: var(--text-secondary); font-size: 14px; margin-top: 8px; }
+        
+        /* Tabs */
+        .tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+        .tab {
+            flex: 1; padding: 12px; background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle); border-radius: 10px;
+            color: var(--text-secondary); font-size: 14px; font-weight: 600;
+            cursor: pointer; text-align: center; transition: all 0.2s;
+        }
+        .tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+        .tab:hover:not(.active) { background: var(--bg-surface); }
+        
+        .form-section { display: none; }
+        .form-section.active { display: block; }
+        
+        .form-group { margin-bottom: 16px; }
+        .form-group label {
+            display: block; color: var(--text-secondary);
+            font-size: 13px; font-weight: 500; margin-bottom: 6px;
+        }
+        .form-group input, .form-group select {
+            width: 100%; padding: 12px 14px;
+            background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+            border-radius: 10px; color: var(--text-primary); font-size: 14px;
+        }
+        .form-group input:focus, .form-group select:focus {
+            outline: none; border-color: var(--accent);
+        }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        
+        .btn-primary {
+            width: 100%; padding: 14px;
+            background: linear-gradient(135deg, var(--accent), #1d4ed8);
+            border: none; border-radius: 10px;
+            color: white; font-size: 15px; font-weight: 600;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .btn-primary:hover { box-shadow: 0 4px 20px var(--accent-glow); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+        
+        .alert { padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; display: none; }
+        .alert-error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: #ef4444; }
+        .alert-success { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); color: #22c55e; }
+        
+        .back-link {
+            display: block; text-align: center; margin-top: 24px;
+            color: var(--text-secondary); text-decoration: none; font-size: 14px;
+        }
+        .back-link:hover { color: var(--text-primary); }
+        
+        .features-list {
+            margin-top: 20px; padding: 16px;
+            background: var(--bg-elevated); border-radius: 10px;
+        }
+        .features-list h4 { font-size: 13px; color: var(--text-secondary); margin-bottom: 10px; }
+        .features-list ul { list-style: none; }
+        .features-list li {
+            display: flex; align-items: center; gap: 8px;
+            padding: 5px 0; color: var(--text-secondary); font-size: 13px;
+        }
+        .features-list li i { color: var(--accent); width: 16px; }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-card">
+            <div class="logo">
+                <div class="logo-icon"><i class="fas fa-building-shield"></i></div>
+                <h1><span>RAKSHA</span> Police</h1>
+                <p>Police Department Portal</p>
+            </div>
+            
+            <div class="tabs">
+                <div class="tab active" data-tab="login">Sign In</div>
+                <div class="tab" data-tab="register">Register</div>
+            </div>
+            
+            <div class="alert alert-error" id="errorMsg"></div>
+            <div class="alert alert-success" id="successMsg"></div>
+            
+            <!-- Login Form -->
+            <div class="form-section active" id="loginSection">
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label>Official Email</label>
+                        <input type="email" id="loginEmail" placeholder="officer@police.gov.in" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="loginPassword" placeholder="Enter password" required>
+                    </div>
+                    <button type="submit" class="btn-primary"><i class="fas fa-sign-in-alt"></i> Sign In</button>
+                </form>
+            </div>
+            
+            <!-- Registration Form -->
+            <div class="form-section" id="registerSection">
+                <form id="registerForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Full Name *</label>
+                            <input type="text" id="regName" placeholder="Inspector Sharma" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Employee ID *</label>
+                            <input type="text" id="regEmployeeId" placeholder="POL12345" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Official Email *</label>
+                            <input type="email" id="regEmail" placeholder="name@police.gov.in" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Phone *</label>
+                            <input type="tel" id="regPhone" placeholder="+919876543210" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Rank</label>
+                            <select id="regRank">
+                                <option value="">Select Rank</option>
+                                <option value="Constable">Constable</option>
+                                <option value="Head Constable">Head Constable</option>
+                                <option value="ASI">ASI</option>
+                                <option value="SI">Sub Inspector</option>
+                                <option value="Inspector">Inspector</option>
+                                <option value="DSP">DSP</option>
+                                <option value="SP">SP</option>
+                                <option value="DIG">DIG</option>
+                                <option value="IG">IG</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Station Name</label>
+                            <input type="text" id="regStation" placeholder="Central Police Station">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>State *</label>
+                            <select id="regState" required>
+                                <option value="">Select State</option>
+                                <option value="Delhi">Delhi</option>
+                                <option value="Maharashtra">Maharashtra</option>
+                                <option value="Karnataka">Karnataka</option>
+                                <option value="Tamil Nadu">Tamil Nadu</option>
+                                <option value="Gujarat">Gujarat</option>
+                                <option value="Rajasthan">Rajasthan</option>
+                                <option value="Uttar Pradesh">Uttar Pradesh</option>
+                                <option value="West Bengal">West Bengal</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>District *</label>
+                            <input type="text" id="regDistrict" placeholder="Central" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Password *</label>
+                        <input type="password" id="regPassword" placeholder="Min 8 characters" minlength="8" required>
+                    </div>
+                    <button type="submit" class="btn-primary"><i class="fas fa-user-plus"></i> Register</button>
+                </form>
+            </div>
+            
+            <div class="features-list">
+                <h4>Portal Features</h4>
+                <ul>
+                    <li><i class="fas fa-map-marker-alt"></i> Live Location Tracking</li>
+                    <li><i class="fas fa-building"></i> Nearest Station Finder</li>
+                    <li><i class="fas fa-link"></i> Blockchain Evidence Access</li>
+                    <li><i class="fas fa-bell"></i> Real-time Incident Alerts</li>
+                </ul>
+            </div>
+        </div>
+        <a href="/" class="back-link"><i class="fas fa-arrow-left"></i> Back to Main Portal</a>
+    </div>
+    
+    <script>
+        // Tab switching
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.form-section').forEach(s => s.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab + 'Section').classList.add('active');
+                hideAlerts();
+            });
+        });
+        
+        function showError(msg) {
+            document.getElementById('errorMsg').textContent = msg;
+            document.getElementById('errorMsg').style.display = 'block';
+            document.getElementById('successMsg').style.display = 'none';
+        }
+        function showSuccess(msg) {
+            document.getElementById('successMsg').textContent = msg;
+            document.getElementById('successMsg').style.display = 'block';
+            document.getElementById('errorMsg').style.display = 'none';
+        }
+        function hideAlerts() {
+            document.getElementById('errorMsg').style.display = 'none';
+            document.getElementById('successMsg').style.display = 'none';
+        }
+        
+        // Login
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlerts();
+            try {
+                const res = await fetch('/api/police/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: document.getElementById('loginEmail').value,
+                        password: document.getElementById('loginPassword').value
+                    })
+                });
+                const data = await res.json();
+                if (data.token) {
+                    localStorage.setItem('police_token', data.token);
+                    localStorage.setItem('police_user', JSON.stringify(data.user));
+                    window.location.href = '/api/police/dashboard';
+                } else {
+                    showError(data.error || 'Login failed');
+                }
+            } catch (err) { showError('Connection error'); }
+        });
+        
+        // Registration
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAlerts();
+            try {
+                const res = await fetch('/api/gov/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: document.getElementById('regName').value,
+                        email: document.getElementById('regEmail').value,
+                        phone: document.getElementById('regPhone').value,
+                        password: document.getElementById('regPassword').value,
+                        employee_id: document.getElementById('regEmployeeId').value,
+                        department: 'police',
+                        rank: document.getElementById('regRank').value,
+                        station_name: document.getElementById('regStation').value,
+                        state: document.getElementById('regState').value,
+                        district: document.getElementById('regDistrict').value
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showSuccess('Registration successful! Your account is pending verification by admin.');
+                    document.getElementById('registerForm').reset();
+                } else {
+                    showError(data.error || 'Registration failed');
+                }
+            } catch (err) { showError('Connection error'); }
+        });
+    </script>
+</body>
+</html>

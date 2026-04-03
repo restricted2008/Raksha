@@ -1,6 +1,7 @@
 // ============================================================================
 // RAKSHA SOS — Azure Container Apps Infrastructure (Bicep)
-// Deploys: Container App + PostgreSQL + Redis + Blob Storage + Key Vault
+// Deploys: Container App + PostgreSQL + Blob Storage + Key Vault
+// Redis: provided externally via Redis Cloud (free tier)
 // Usage: az deployment group create -g raksha-rg -f azure/main.bicep --parameters azure/params.json
 // ============================================================================
 
@@ -16,13 +17,20 @@ param imageTag string = 'latest'
 @description('ACR login server')
 param acrLoginServer string
 
+@description('ACR admin username')
+param acrUsername string = 'rakshaacr'
+
+@description('ACR admin password')
+@secure()
+param acrPassword string
+
 @description('PostgreSQL admin password')
 @secure()
 param dbPassword string
 
-@description('Redis access key')
+@description('Full Redis Cloud URL (rediss://default:<password>@<host>:<port>)')
 @secure()
-param redisPassword string
+param redisUrl string
 
 @description('Flask SECRET_KEY')
 @secure()
@@ -35,6 +43,24 @@ param jwtSecretKey string
 @description('Fernet ENCRYPTION_KEY')
 @secure()
 param encryptionKey string
+
+@description('Twilio Account SID')
+param twilioAccountSid string = ''
+
+@description('Twilio caller number (E.164)')
+param twilioPhoneNumber string = ''
+
+@description('Twilio Auth Token')
+@secure()
+param twilioAuthToken string = ''
+
+@description('Exotel webhook token')
+@secure()
+param exotelToken string = ''
+
+@description('KooKoo webhook API key')
+@secure()
+param kookooApiKey string = ''
 
 var prefix = 'raksha-${environment}'
 var tags = {
@@ -65,25 +91,6 @@ resource containerEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
         customerId: logAnalytics.properties.customerId
         sharedKey: logAnalytics.listKeys().primarySharedKey
       }
-    }
-  }
-}
-
-// ── Azure Cache for Redis ──
-resource redis 'Microsoft.Cache/redis@2023-08-01' = {
-  name: '${prefix}-redis'
-  location: location
-  tags: tags
-  properties: {
-    sku: {
-      name: 'Basic'
-      family: 'C'
-      capacity: 0
-    }
-    enableNonSslPort: false
-    minimumTlsVersion: '1.2'
-    redisConfiguration: {
-      'maxmemory-policy': 'allkeys-lru'
     }
   }
 }
@@ -181,7 +188,6 @@ resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   }
 }
 
-// Store secrets in Key Vault
 resource kvSecretKey 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   parent: keyVault
   name: 'secret-key'
@@ -219,7 +225,7 @@ resource webApp 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: 5000
         transport: 'http'
         corsPolicy: {
-          allowedOrigins: [ 'https://raksha.app' ]
+          allowedOrigins: [ 'https://raksha.app', '*' ]
           allowedMethods: [ 'GET', 'POST', 'PUT', 'DELETE', 'OPTIONS' ]
           allowedHeaders: [ 'Authorization', 'Content-Type' ]
         }
@@ -227,16 +233,21 @@ resource webApp 'Microsoft.App/containerApps@2024-03-01' = {
       registries: [
         {
           server: acrLoginServer
-          identity: 'system'
+          username: acrUsername
+          passwordSecretRef: 'acr-password'
         }
       ]
       secrets: [
+        { name: 'acr-password', value: acrPassword }
         { name: 'db-url', value: 'postgresql://raksha_admin:${dbPassword}@${postgres.properties.fullyQualifiedDomainName}:5432/raksha_db?sslmode=require' }
-        { name: 'redis-url', value: 'rediss://:${redis.listKeys().primaryKey}@${redis.properties.hostName}:6380/0' }
+        { name: 'redis-url', value: redisUrl }
         { name: 'secret-key', value: secretKey }
         { name: 'jwt-secret-key', value: jwtSecretKey }
         { name: 'encryption-key', value: encryptionKey }
         { name: 'storage-conn', value: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=core.windows.net' }
+        { name: 'twilio-auth-token', value: twilioAuthToken }
+        { name: 'exotel-token', value: exotelToken }
+        { name: 'kookoo-api-key', value: kookooApiKey }
       ]
     }
     template: {
@@ -252,11 +263,17 @@ resource webApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'FLASK_ENV', value: 'production' }
             { name: 'DATABASE_URL', secretRef: 'db-url' }
             { name: 'REDIS_URL', secretRef: 'redis-url' }
+            { name: 'RATELIMIT_STORAGE_URI', secretRef: 'redis-url' }
             { name: 'SECRET_KEY', secretRef: 'secret-key' }
             { name: 'JWT_SECRET_KEY', secretRef: 'jwt-secret-key' }
             { name: 'ENCRYPTION_KEY', secretRef: 'encryption-key' }
             { name: 'AZURE_STORAGE_CONNECTION_STRING', secretRef: 'storage-conn' }
             { name: 'AZURE_STORAGE_CONTAINER', value: 'raksha-evidence' }
+            { name: 'TWILIO_ACCOUNT_SID', value: twilioAccountSid }
+            { name: 'TWILIO_PHONE_NUMBER', value: twilioPhoneNumber }
+            { name: 'TWILIO_AUTH_TOKEN', secretRef: 'twilio-auth-token' }
+            { name: 'EXOTEL_TOKEN', secretRef: 'exotel-token' }
+            { name: 'KOOKOO_API_KEY', secretRef: 'kookoo-api-key' }
             { name: 'BLOCKCHAIN_ENABLED', value: 'true' }
             { name: 'BLOCKCHAIN_DIFFICULTY', value: '4' }
             { name: 'CORS_ORIGINS', value: 'https://raksha.app' }
@@ -316,16 +333,21 @@ resource celeryApp 'Microsoft.App/containerApps@2024-03-01' = {
       registries: [
         {
           server: acrLoginServer
-          identity: 'system'
+          username: acrUsername
+          passwordSecretRef: 'acr-password'
         }
       ]
       secrets: [
+        { name: 'acr-password', value: acrPassword }
         { name: 'db-url', value: 'postgresql://raksha_admin:${dbPassword}@${postgres.properties.fullyQualifiedDomainName}:5432/raksha_db?sslmode=require' }
-        { name: 'redis-url', value: 'rediss://:${redis.listKeys().primaryKey}@${redis.properties.hostName}:6380/0' }
+        { name: 'redis-url', value: redisUrl }
         { name: 'secret-key', value: secretKey }
         { name: 'jwt-secret-key', value: jwtSecretKey }
         { name: 'encryption-key', value: encryptionKey }
         { name: 'storage-conn', value: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=core.windows.net' }
+        { name: 'twilio-auth-token', value: twilioAuthToken }
+        { name: 'exotel-token', value: exotelToken }
+        { name: 'kookoo-api-key', value: kookooApiKey }
       ]
     }
     template: {
@@ -353,6 +375,11 @@ resource celeryApp 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'JWT_SECRET_KEY', secretRef: 'jwt-secret-key' }
             { name: 'ENCRYPTION_KEY', secretRef: 'encryption-key' }
             { name: 'AZURE_STORAGE_CONNECTION_STRING', secretRef: 'storage-conn' }
+            { name: 'TWILIO_ACCOUNT_SID', value: twilioAccountSid }
+            { name: 'TWILIO_PHONE_NUMBER', value: twilioPhoneNumber }
+            { name: 'TWILIO_AUTH_TOKEN', secretRef: 'twilio-auth-token' }
+            { name: 'EXOTEL_TOKEN', secretRef: 'exotel-token' }
+            { name: 'KOOKOO_API_KEY', secretRef: 'kookoo-api-key' }
             { name: 'BLOCKCHAIN_ENABLED', value: 'true' }
           ]
         }
@@ -373,6 +400,5 @@ output webAppUrl string = 'https://${webApp.properties.configuration.ingress.fqd
 output webAppName string = webApp.name
 output celeryAppName string = celeryApp.name
 output postgresHost string = postgres.properties.fullyQualifiedDomainName
-output redisHost string = redis.properties.hostName
 output storageAccount string = storage.name
 output keyVaultName string = keyVault.name

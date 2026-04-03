@@ -236,12 +236,15 @@ def update_fcm_token(user_id: str, fcm_token: str) -> bool:
         if not user:
             return False
 
+        # Update user FCM token
+        user.fcm_token = fcm_token
+
         # Update volunteer FCM token if they have a profile
         volunteer = Volunteer.query.filter_by(user_id=user_id).first()
         if volunteer:
             volunteer.fcm_token = fcm_token
-            db.session.commit()
 
+        db.session.commit()
         logger.info(f"FCM token updated for user {user_id}")
         return True
     except Exception as e:

@@ -6,55 +6,55 @@
 {% block content %}
 
 <!-- ── Page Header ── -->
-<div class="row align-items-center mb-4">
+<div class="row align-items-center mb-4 animate-in">
   <div class="col">
-    <h2 class="page-title mb-0">
-      <i class="fas fa-exclamation-triangle me-2 text-danger"></i>
+    <h2 class="page-title mb-0 d-flex align-items-center gap-2">
+      <span class="text-danger-glow">🚨</span>
       Incidents Management
-      <span class="badge bg-secondary ms-2 fs-6" id="incident-count-badge">—</span>
+      <span class="badge bg-danger ms-2 fs-6 sos-pulse" id="incident-count-badge">—</span>
     </h2>
   </div>
   <div class="col-auto">
-    <button class="btn btn-outline-success btn-sm" id="export-btn">
+    <button class="btn btn-outline-success btn-sm btn-shimmer btn-press" id="export-btn">
       <i class="fas fa-file-csv me-1"></i>Export CSV
     </button>
   </div>
 </div>
 
 <!-- ── Status Filter Tabs ── -->
-<ul class="nav nav-tabs mb-3" id="status-filter" role="tablist">
+<ul class="nav nav-tabs mb-3 animate-in" id="status-filter" role="tablist" style="animation-delay: 0.1s;">
   <li class="nav-item" role="presentation">
-    <button class="nav-link active" data-status="all"     role="tab">All</button>
+    <button class="nav-link active btn-press" data-status="all" role="tab">All</button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" data-status="active"         role="tab">
-      <span class="badge bg-danger me-1">●</span>Active
+    <button class="nav-link btn-press" data-status="active" role="tab">
+      <span class="live-dot me-1"></span>Active
     </button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" data-status="resolved"       role="tab">
+    <button class="nav-link btn-press" data-status="resolved" role="tab">
       <span class="badge bg-success me-1">●</span>Resolved
     </button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" data-status="reviewing"      role="tab">
+    <button class="nav-link btn-press" data-status="reviewing" role="tab">
       <span class="badge bg-warning me-1">●</span>Reviewing
     </button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" data-status="false_alarm"    role="tab">
+    <button class="nav-link btn-press" data-status="false_alarm" role="tab">
       <span class="badge bg-secondary me-1">●</span>False Alarm
     </button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link" data-status="flagged"        role="tab">
+    <button class="nav-link btn-press" data-status="flagged" role="tab">
       <span class="badge bg-orange me-1" style="background:#f97316!important">●</span>Flagged
     </button>
   </li>
 </ul>
 
 <!-- ── Search & Filter Bar ── -->
-<div class="card bg-dark border-secondary mb-3">
+<div class="card bg-dark border-secondary mb-3 card-hover-lift animate-in" style="animation-delay: 0.15s;">
   <div class="card-body py-2">
     <div class="row g-2 align-items-center">
       <div class="col-md-4">
@@ -110,23 +110,23 @@
 </div>
 
 <!-- ── Bulk Actions Toolbar (hidden by default) ── -->
-<div class="d-none mb-2" id="bulk-toolbar">
+<div class="d-none mb-2 animate-in" id="bulk-toolbar">
   <div class="d-flex gap-2 align-items-center">
     <span class="text-muted small" id="selected-count">0 selected</span>
-    <button class="btn btn-sm btn-success" id="bulk-resolve">
+    <button class="btn btn-sm btn-success btn-shimmer btn-press" id="bulk-resolve">
       <i class="fas fa-check me-1"></i>Mark Resolved
     </button>
-    <button class="btn btn-sm btn-warning" id="bulk-flag">
+    <button class="btn btn-sm btn-warning btn-shimmer btn-press" id="bulk-flag">
       <i class="fas fa-flag me-1"></i>Flag as Abuse
     </button>
-    <button class="btn btn-sm btn-danger" id="bulk-delete">
+    <button class="btn btn-sm btn-danger btn-shimmer btn-press" id="bulk-delete">
       <i class="fas fa-trash me-1"></i>Delete Selected
     </button>
   </div>
 </div>
 
 <!-- ── Incidents Table ── -->
-<div class="card bg-dark border-secondary">
+<div class="card bg-dark border-secondary card-hover-lift animate-in" style="animation-delay: 0.2s;">
   <div class="card-body p-0">
     <div class="table-responsive">
       <table class="table table-dark table-hover table-sm mb-0" id="incidents-table">
@@ -149,8 +149,10 @@
           <!-- Loading state -->
           <tr id="loading-row">
             <td colspan="9" class="text-center text-muted py-5">
-              <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-              Loading incidents…
+              <div class="d-flex flex-column align-items-center gap-2">
+                <div class="icon-spin" style="font-size:1.5rem;color:#ef4444;">⟳</div>
+                <span>Loading incidents...</span>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -167,11 +169,11 @@
         <option value="20" selected>20 / page</option>
         <option value="50">50 / page</option>
       </select>
-      <button class="btn btn-sm btn-outline-secondary" id="prev-page" disabled>
+      <button class="btn btn-sm btn-outline-secondary btn-press" id="prev-page" disabled>
         <i class="fas fa-chevron-left"></i> Previous
       </button>
       <span class="text-muted small" id="page-indicator">Page 1</span>
-      <button class="btn btn-sm btn-outline-secondary" id="next-page" disabled>
+      <button class="btn btn-sm btn-outline-secondary btn-press" id="next-page" disabled>
         Next <i class="fas fa-chevron-right"></i>
       </button>
     </div>

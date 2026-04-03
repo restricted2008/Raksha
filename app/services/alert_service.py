@@ -69,6 +69,13 @@ def dispatch_alerts(incident_id: str) -> int:
         _alert_ngos(incident_id, incident_dict)
         sent_count += 1
 
+    # === POLICE PORTAL INTEGRATION ===
+    # Auto-assign nearest police station for response coordination
+    _assign_police_station(incident_id, incident)
+    
+    # Trigger blockchain evidence generation for police access
+    _trigger_evidence_generation(incident_id)
+
     logger.info(f"Dispatched {sent_count} alerts for incident {incident_id}")
     return sent_count
 
@@ -221,3 +228,78 @@ def _alert_ngos(incident_id: str, incident_dict: dict):
         log.provider = 'smtp'
         log.sent_at = datetime.now(timezone.utc)
         db.session.commit()
+
+
+def _assign_police_station(incident_id: str, incident: Incident) -> None:
+    """
+    Auto-assign nearest police station to incident.
+    Non-critical: failures here do NOT block core SOS alert dispatch.
+    """
+    if not incident.latitude or not incident.longitude:
+        logger.debug(f"No coordinates for incident {incident_id} - skipping station assignment")
+        return
+    
+    try:
+        from .police_station_service import assign_nearest_station_to_incident
+        result = assign_nearest_station_to_incident(incident_id)
+        if result.get('success'):
+            logger.info(
+                f"Police station auto-assigned for incident {incident_id}: "
+                f"{result.get('assigned_station', {}).get('name', 'Unknown')}"
+            )
+        else:
+            logger.warning(f"Police station assignment failed for {incident_id}: {result.get('error')}")
+    except Exception as e:
+        # Non-critical: log and continue
+        logger.warning(f"Police station assignment error for {incident_id}: {e}")
+
+
+def _trigger_evidence_generation(incident_id: str) -> None:
+    """
+    Trigger initial blockchain evidence registration for the incident.
+    Creates a baseline evidence record that police can access via the portal.
+    Non-critical: failures here do NOT block core SOS alert dispatch.
+    """
+    try:
+        from .blockchain_service import BlockchainService
+        from ..models import Evidence, EvidenceType
+        
+        # Check if any evidence already exists
+        existing = Evidence.query.filter_by(incident_id=incident_id).first()
+        if existing:
+            logger.debug(f"Evidence already exists for incident {incident_id}")
+            return
+        
+        # Create initial incident record evidence (metadata only)
+        incident = db.session.get(Incident, incident_id)
+        if not incident:
+            return
+        
+        # Build incident metadata as initial evidence
+        metadata = {
+            'incident_id': incident_id,
+            'trigger_type': incident.trigger_type.value if incident.trigger_type else 'unknown',
+            'source_phone_hash': hash(incident.source_phone or ''),  # Hash for privacy
+            'latitude': incident.latitude,
+            'longitude': incident.longitude,
+            'location_zone': incident.location_zone,
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+        }
+        
+        # Register on blockchain for tamper-proof record
+        import json
+        import hashlib
+        metadata_json = json.dumps(metadata, sort_keys=True)
+        sha256_hash = hashlib.sha256(metadata_json.encode()).hexdigest()
+        
+        block = BlockchainService.add_evidence(
+            evidence_id=f"incident-meta-{incident_id}",
+            sha256_hash=sha256_hash,
+        )
+        
+        if block:
+            logger.info(f"Initial blockchain evidence registered for incident {incident_id}")
+        
+    except Exception as e:
+        # Non-critical: log and continue - core SOS dispatch must complete
+        logger.warning(f"Evidence generation trigger error for {incident_id}: {e}")

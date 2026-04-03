@@ -50,17 +50,23 @@ def create_evidence_entry(
     db.session.commit()
     logger.info(f"Evidence created: {evidence.id} hash={sha256[:16]}...")
 
-    # Auto-add to blockchain for tamper-proof chain
+    # Auto-add to blockchain — use Celery task (async) if available, sync fallback
     try:
-        from .blockchain_service import BlockchainService
-        block = BlockchainService.add_evidence_block(
-            evidence_id=evidence.id,
-            evidence_hash=sha256,
-            incident_id=incident_id,
-        )
-        logger.info(f"Evidence {evidence.id} chained to block #{block.block_index}")
-    except Exception as e:
-        logger.error(f"Blockchain chaining failed for evidence {evidence.id}: {e}")
+        from .celery_tasks import process_evidence_blockchain
+        process_evidence_blockchain.delay(evidence.id, sha256, incident_id)
+        logger.info(f"Evidence {evidence.id} queued for blockchain chaining (async)")
+    except Exception:
+        # Celery unavailable — chain synchronously (dev / no-worker mode)
+        try:
+            from .blockchain_service import BlockchainService
+            block = BlockchainService.add_evidence_block(
+                evidence_id=evidence.id,
+                evidence_hash=sha256,
+                incident_id=incident_id,
+            )
+            logger.info(f"Evidence {evidence.id} chained to block #{block.block_index} (sync)")
+        except Exception as e:
+            logger.error(f"Blockchain chaining failed for evidence {evidence.id}: {e}")
 
     return evidence
 

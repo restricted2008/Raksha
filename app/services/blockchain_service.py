@@ -14,12 +14,25 @@ from ..models.blockchain import EvidenceBlock, BlockchainAuditLog, BlockStatus
 
 logger = logging.getLogger(__name__)
 
-# ── Mining difficulty (number of leading zeros required) ──
-DIFFICULTY = 4
-DIFFICULTY_PREFIX = '0' * DIFFICULTY
-
 # ── Genesis block constants ──
 GENESIS_PREVIOUS_HASH = '0' * 64
+
+
+def _get_difficulty() -> int:
+    """Read mining difficulty from app config at runtime."""
+    try:
+        from flask import current_app
+        return int(current_app.config.get('BLOCKCHAIN_DIFFICULTY', 4))
+    except RuntimeError:
+        return 4  # Outside app context (e.g. tests)
+
+
+def _is_auto_anchor_enabled() -> bool:
+    try:
+        from flask import current_app
+        return current_app.config.get('BLOCKCHAIN_AUTO_ANCHOR', False)
+    except RuntimeError:
+        return False
 
 
 class BlockchainService:
@@ -51,20 +64,45 @@ class BlockchainService:
     def _mine_block(block_index, timestamp, evidence_hash, previous_hash) -> tuple:
         """
         Proof-of-work mining: find nonce where hash starts with DIFFICULTY zeros.
+        Reads difficulty from app config at call time.
         Returns (block_hash, nonce).
         """
+        difficulty = _get_difficulty()
+        prefix = '0' * difficulty
         nonce = 0
         while True:
             block_hash = BlockchainService._compute_block_hash(
                 block_index, timestamp, evidence_hash, previous_hash, nonce
             )
-            if block_hash.startswith(DIFFICULTY_PREFIX):
+            if block_hash.startswith(prefix):
                 return block_hash, nonce
             nonce += 1
             if nonce > 10_000_000:
-                # Safety limit — accept best hash after 10M attempts
-                logger.warning(f"Mining exceeded limit for block #{block_index}")
+                logger.warning(f"Mining exceeded 10M iterations for block #{block_index}")
                 return block_hash, nonce
+
+    @staticmethod
+    def _compute_merkle_root(hashes: list[str]) -> str:
+        """
+        Compute Merkle root from a list of SHA-256 hashes.
+        Single-hash tree returns the hash itself.
+        """
+        if not hashes:
+            return hashlib.sha256(b'').hexdigest()
+        if len(hashes) == 1:
+            return hashes[0]
+
+        # Pair and hash until single root
+        layer = list(hashes)
+        while len(layer) > 1:
+            if len(layer) % 2 != 0:
+                layer.append(layer[-1])  # Duplicate last for odd count
+            next_layer = []
+            for i in range(0, len(layer), 2):
+                combined = layer[i] + layer[i + 1]
+                next_layer.append(hashlib.sha256(combined.encode()).hexdigest())
+            layer = next_layer
+        return layer[0]
 
     @staticmethod
     def get_latest_block() -> EvidenceBlock | None:
@@ -88,6 +126,7 @@ class BlockchainService:
         now = datetime.now(timezone.utc).replace(tzinfo=None)
         timestamp = now.isoformat()
         evidence_hash = hashlib.sha256(b'RAKSHA_GENESIS_BLOCK').hexdigest()
+        merkle_root = BlockchainService._compute_merkle_root([evidence_hash])
 
         block_hash, nonce = BlockchainService._mine_block(
             0, timestamp, evidence_hash, GENESIS_PREVIOUS_HASH
@@ -102,6 +141,7 @@ class BlockchainService:
             previous_hash=GENESIS_PREVIOUS_HASH,
             block_hash=block_hash,
             nonce=nonce,
+            merkle_root=merkle_root,
             status=BlockStatus.CONFIRMED,
             mined_by='raksha-genesis',
         )
@@ -120,7 +160,8 @@ class BlockchainService:
     ) -> EvidenceBlock:
         """
         Add a new block to the chain for an evidence file.
-        Mines the block with proof-of-work.
+        Mines the block with proof-of-work (difficulty from app config).
+        Auto-anchors to Ethereum if BLOCKCHAIN_AUTO_ANCHOR=true.
         """
         latest = BlockchainService.get_latest_block()
         if not latest:
@@ -130,6 +171,7 @@ class BlockchainService:
         previous_hash = latest.block_hash
         now = datetime.now(timezone.utc).replace(tzinfo=None)
         timestamp = now.isoformat()
+        merkle_root = BlockchainService._compute_merkle_root([evidence_hash])
 
         start_time = time.time()
         block_hash, nonce = BlockchainService._mine_block(
@@ -140,28 +182,41 @@ class BlockchainService:
         block = EvidenceBlock(
             block_index=new_index,
             timestamp=now,
-            evidence_id=evidence_id,
+            evidence_id=str(evidence_id) if evidence_id is not None else None,
             incident_id=incident_id,
             evidence_hash=evidence_hash,
             previous_hash=previous_hash,
             block_hash=block_hash,
             nonce=nonce,
+            merkle_root=merkle_root,
             status=BlockStatus.CONFIRMED,
             mined_by='raksha-node-1',
         )
         db.session.add(block)
         db.session.commit()
 
-        _log_audit(block.id, evidence_id, 'mine', 'pass', {
+        _log_audit(block.id, str(evidence_id) if evidence_id else None, 'mine', 'pass', {
             'block_index': new_index,
             'mine_time_ms': round(mine_time * 1000, 2),
             'nonce': nonce,
+            'difficulty': _get_difficulty(),
         })
 
         logger.info(
             f"Block #{new_index} mined in {mine_time:.3f}s "
+            f"(difficulty={_get_difficulty()}) "
             f"hash={block_hash[:16]}... nonce={nonce}"
         )
+
+        # Auto-anchor to Ethereum if configured
+        if _is_auto_anchor_enabled():
+            try:
+                from .celery_tasks import anchor_block_ethereum
+                anchor_block_ethereum.delay(block_hash)
+                logger.info(f"Block #{new_index} queued for Ethereum anchoring")
+            except Exception as e:
+                logger.warning(f"Auto-anchor queue failed (non-fatal): {e}")
+
         return block
 
     @staticmethod
@@ -174,9 +229,11 @@ class BlockchainService:
         if not blocks:
             return {'valid': True, 'length': 0, 'errors': []}
 
+        difficulty = _get_difficulty()
+        prefix = '0' * difficulty
         errors = []
+
         for i, block in enumerate(blocks):
-            # Verify block hash integrity
             computed = BlockchainService._compute_block_hash(
                 block.block_index,
                 block.timestamp.isoformat() if block.timestamp else '',
@@ -189,8 +246,16 @@ class BlockchainService:
                 errors.append({
                     'block_index': block.block_index,
                     'error': 'hash_mismatch',
-                    'expected': computed,
-                    'actual': block.block_hash,
+                    'expected': computed[:16] + '...',
+                    'actual': block.block_hash[:16] + '...',
+                })
+
+            # Verify proof-of-work
+            if not block.block_hash.startswith(prefix):
+                errors.append({
+                    'block_index': block.block_index,
+                    'error': 'pow_invalid',
+                    'detail': f'Hash does not start with {difficulty} zeros',
                 })
 
             # Check chain linkage (skip genesis)
@@ -200,11 +265,10 @@ class BlockchainService:
                     errors.append({
                         'block_index': block.block_index,
                         'error': 'broken_chain_link',
-                        'expected_previous': prev_block.block_hash,
-                        'actual_previous': block.previous_hash,
+                        'expected_previous': prev_block.block_hash[:16] + '...',
+                        'actual_previous': block.previous_hash[:16] + '...',
                     })
 
-            # Check genesis previous hash
             if i == 0 and block.previous_hash != GENESIS_PREVIOUS_HASH:
                 errors.append({
                     'block_index': 0,
@@ -234,9 +298,9 @@ class BlockchainService:
         Verify a specific evidence file against the blockchain.
         Checks if the hash matches what was recorded on-chain.
         """
-        block = EvidenceBlock.query.filter_by(evidence_id=evidence_id).first()
+        block = EvidenceBlock.query.filter_by(evidence_id=str(evidence_id)).first()
         if not block:
-            _log_audit(None, evidence_id, 'verify', 'fail', {'reason': 'not_on_chain'})
+            _log_audit(None, str(evidence_id), 'verify', 'fail', {'reason': 'not_on_chain'})
             return {
                 'verified': False,
                 'evidence_id': evidence_id,
@@ -251,6 +315,7 @@ class BlockchainService:
             'on_chain': True,
             'block_index': block.block_index,
             'block_hash': block.block_hash,
+            'merkle_root': block.merkle_root,
             'recorded_hash': block.evidence_hash,
             'current_hash': current_hash,
             'tampered': not is_match,
@@ -258,7 +323,7 @@ class BlockchainService:
         }
 
         _log_audit(
-            block.id, evidence_id, 'verify',
+            block.id, str(evidence_id), 'verify',
             'pass' if is_match else 'tampered',
             {'match': is_match}
         )
@@ -286,10 +351,23 @@ class BlockchainService:
         return paginate_query(query, page, per_page)
 
     @staticmethod
+    def export_chain() -> list:
+        """Export the entire chain as a list of dicts for external verification."""
+        blocks = EvidenceBlock.query.order_by(EvidenceBlock.block_index.asc()).all()
+        return [b.to_dict() for b in blocks]
+
+    @staticmethod
+    def get_audit_log(page: int = 1, per_page: int = 50) -> dict:
+        """Get blockchain audit log with pagination."""
+        from ..utils.helpers import paginate_query
+        query = BlockchainAuditLog.query.order_by(BlockchainAuditLog.timestamp.desc())
+        return paginate_query(query, page, per_page)
+
+    @staticmethod
     def anchor_to_ethereum(block_hash: str) -> dict:
         """
         Anchor a block hash to Ethereum for public verifiability.
-        Uses a simple data transaction to store the hash on-chain.
+        Uses a data transaction to store the hash on-chain.
         """
         try:
             from flask import current_app
@@ -299,7 +377,7 @@ class BlockchainService:
             if not eth_rpc or not eth_key:
                 return {
                     'anchored': False,
-                    'reason': 'Ethereum not configured',
+                    'reason': 'Ethereum not configured (set ETHEREUM_RPC_URL and ETHEREUM_PRIVATE_KEY)',
                     'block_hash': block_hash,
                 }
 
@@ -317,28 +395,30 @@ class BlockchainService:
             account = Account.from_key(eth_key)
             nonce = w3.eth.get_transaction_count(account.address)
 
-            # Store block hash as transaction data
             tx = {
                 'nonce': nonce,
-                'to': account.address,  # Self-transaction
+                'to': account.address,
                 'value': 0,
                 'gas': 25000,
                 'gasPrice': w3.eth.gas_price,
-                'data': w3.to_bytes(hexstr=block_hash),
+                'data': bytes.fromhex(block_hash),  # Fixed: was w3.to_bytes(hexstr=...) which needs 0x prefix
                 'chainId': w3.eth.chain_id,
             }
 
             signed = account.sign_transaction(tx)
             tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
 
-            # Update block with tx hash
             block = EvidenceBlock.query.filter_by(block_hash=block_hash).first()
             if block:
                 block.tx_hash = tx_hash.hex()
                 db.session.commit()
 
-            logger.info(f"Anchored block {block_hash[:16]}... to Ethereum tx: {tx_hash.hex()}")
+            _log_audit(
+                block.id if block else None, None, 'anchor', 'pass',
+                {'tx_hash': tx_hash.hex(), 'chain_id': w3.eth.chain_id}
+            )
 
+            logger.info(f"Anchored block {block_hash[:16]}... to Ethereum tx: {tx_hash.hex()}")
             return {
                 'anchored': True,
                 'block_hash': block_hash,

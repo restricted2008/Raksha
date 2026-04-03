@@ -76,10 +76,46 @@ class TestSOSExotelWebhook:
         """POST /api/sos with valid phone should create incident."""
         with app.app_context():
             resp = client.post('/api/sos', data={
-                'CallFrom': '9876543210',
+                'CallFrom': '9123456789',
                 'CallSid': 'test-call-001',
                 'Status': 'completed',
             })
             assert resp.status_code == 200
             data = resp.get_json()
             assert data['status'] in ('ok', 'duplicate')
+
+
+class TestSOSTwilioWebhook:
+    """Test Twilio webhook endpoint."""
+
+    def test_twilio_missing_phone(self, app, client):
+        """POST /api/sos/twilio without phone should return 400."""
+        import base64
+        import hashlib
+        import hmac
+
+        with app.app_context():
+            app.config['TWILIO_AUTH_TOKEN'] = 'test_twilio_token'
+            app.config['BASE_URL'] = 'http://localhost'
+            payload = {}
+            request_url = 'http://localhost/api/sos/twilio'
+            msg = request_url + ''.join(f'{k}{payload[k]}' for k in sorted(payload))
+            sig = base64.b64encode(
+                hmac.new(b'test_twilio_token', msg.encode(), hashlib.sha1).digest()
+            ).decode()
+            resp = client.post('/api/sos/twilio', data=payload, headers={'X-Twilio-Signature': sig})
+            assert resp.status_code == 400
+
+    def test_primary_endpoint_twilio_invalid_signature(self, app, client):
+        """POST /api/sos with Twilio payload and bad signature should return 401."""
+        with app.app_context():
+            app.config['TWILIO_AUTH_TOKEN'] = 'test_twilio_token'
+            app.config['BASE_URL'] = 'http://localhost'
+            app.config['SOS_VOICE_PROVIDER_ORDER'] = 'twilio,kookoo,exotel'
+            payload = {'From': '9123456789', 'CallSid': 'twilio-call-bad-001'}
+            resp = client.post(
+                '/api/sos',
+                data=payload,
+                headers={'X-Twilio-Signature': 'invalid'},
+            )
+            assert resp.status_code == 401

@@ -7,6 +7,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from ..extensions import db, limiter
 from ..models import User
+from ..models.permissions import UserRole, Role
 from ..services.sms_service import generate_and_send_otp, verify_otp_code
 from ..utils.validators import validate_phone
 
@@ -102,6 +103,7 @@ def verify_otp():
             fcm_platform=platform,
         )
         db.session.add(user)
+        db.session.flush()
         is_new_user = True
         logger.info(f"New user registered: {phone[-4:].rjust(len(phone), '*')}")
     else:
@@ -109,6 +111,13 @@ def verify_otp():
         if fcm_token:
             user.fcm_token = fcm_token
             user.fcm_platform = platform
+
+    # Ensure every authenticated user has baseline USER permissions.
+    existing_role = UserRole.query.filter_by(
+        user_id=user.id, role=Role.USER, is_active=True
+    ).first()
+    if not existing_role:
+        db.session.add(UserRole(user_id=user.id, role=Role.USER, is_active=True, is_verified=True))
 
     db.session.commit()
 

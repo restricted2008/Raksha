@@ -46,6 +46,8 @@ def seed():
                  'email': 'rahul@example.com'},
                 {'name': 'Suman Devi', 'phone': '9876543215', 'relationship': 'Mother'},
                 {'name': 'Kavita Singh', 'phone': '9876543216', 'relationship': 'Friend'},
+                {'name': 'Anjali Mehta', 'phone': '9876543217', 'relationship': 'Colleague'},
+                {'name': 'Deepak Sharma', 'phone': '9876543218', 'relationship': 'Father'},
             ]
             for c_data in contacts:
                 c = EmergencyContact(user_id=first_user.id, **c_data)

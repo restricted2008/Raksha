@@ -1,6 +1,6 @@
 {% extends "dashboard/base.html" %}
 
-{% block title %}Dashboard - RAKSHA{% endblock %}
+{% block title %}Dashboard - RAKSHA SOS{% endblock %}
 
 {% block page_title %}Dashboard Overview{% endblock %}
 
@@ -9,11 +9,13 @@
 <!-- SOS Alert Banner -->
 <div id="sos-alert-banner" class="sos-alert-banner d-none">
     <div class="d-flex align-items-center gap-3">
-        <span class="alert-pulse-dot"></span>
+        <span class="live-dot"></span>
         <strong>🚨 ACTIVE SOS ALERT</strong>
         <span id="alert-banner-text" data-sos-count>Loading...</span>
     </div>
-    <a href="/incidents?status=active" class="btn btn-sm btn-outline-light">View Details →</a>
+    <a href="/incidents?status=active" class="btn btn-sm btn-outline-light btn-shimmer btn-press">
+        View Details →
+    </a>
 </div>
 
 <!-- Hero Stats Row -->
@@ -21,23 +23,25 @@
 
     <!-- Active SOS -->
     <div class="col-6 col-md-4 col-lg-2">
-        <div class="stat-card card-red">
-            <div class="stat-icon-wrap bg-red">
+        <div class="stat-card card-red card-hover-lift card-hover-glow animate-in stagger-1">
+            <div class="stat-icon-wrap bg-red sos-ripple">
                 <span class="stat-icon">🚨</span>
             </div>
-            <div class="stat-number" id="stat-active">-</div>
+            <div class="stat-number count-up" id="stat-active" data-target="0">-</div>
             <div class="stat-label">Active SOS</div>
-            <div class="stat-trend trend-up">↑ live</div>
+            <div class="stat-trend trend-up">
+                <span class="live-dot"></span> live
+            </div>
         </div>
     </div>
 
     <!-- Resolved Today -->
     <div class="col-6 col-md-4 col-lg-2">
-        <div class="stat-card card-green">
+        <div class="stat-card card-green card-hover-lift card-hover-glow animate-in stagger-2">
             <div class="stat-icon-wrap bg-green">
                 <span class="stat-icon">✅</span>
             </div>
-            <div class="stat-number" id="stat-resolved">-</div>
+            <div class="stat-number count-up" id="stat-resolved" data-target="0">-</div>
             <div class="stat-label">Resolved Today</div>
             <div class="stat-trend trend-up">↑ today</div>
         </div>
@@ -45,11 +49,11 @@
 
     <!-- Total Incidents -->
     <div class="col-6 col-md-4 col-lg-2">
-        <div class="stat-card card-blue">
+        <div class="stat-card card-blue card-hover-lift card-hover-glow animate-in stagger-3">
             <div class="stat-icon-wrap bg-blue">
                 <span class="stat-icon">📊</span>
             </div>
-            <div class="stat-number" id="stat-total">-</div>
+            <div class="stat-number count-up" id="stat-total" data-target="0">-</div>
             <div class="stat-label">Total Incidents</div>
             <div class="stat-trend trend-neutral">— all time</div>
         </div>
@@ -57,11 +61,11 @@
 
     <!-- Registered Users -->
     <div class="col-6 col-md-4 col-lg-2">
-        <div class="stat-card card-cyan">
+        <div class="stat-card card-cyan card-hover-lift card-hover-glow animate-in stagger-4">
             <div class="stat-icon-wrap bg-cyan">
                 <span class="stat-icon">👥</span>
             </div>
-            <div class="stat-number" id="stat-users">-</div>
+            <div class="stat-number count-up" id="stat-users" data-target="0">-</div>
             <div class="stat-label">Registered Users</div>
             <div class="stat-trend trend-up">↑ growing</div>
         </div>
@@ -69,11 +73,11 @@
 
     <!-- Abuse Flags -->
     <div class="col-6 col-md-4 col-lg-2">
-        <div class="stat-card card-amber">
+        <div class="stat-card card-amber card-hover-lift card-hover-glow animate-in stagger-5">
             <div class="stat-icon-wrap bg-amber">
                 <span class="stat-icon">⚠️</span>
             </div>
-            <div class="stat-number" id="stat-flags">-</div>
+            <div class="stat-number count-up" id="stat-flags" data-target="0">-</div>
             <div class="stat-label">Abuse Flags</div>
             <div class="stat-trend trend-down">↓ pending</div>
         </div>
@@ -81,8 +85,8 @@
 
     <!-- Avg Response -->
     <div class="col-6 col-md-4 col-lg-2">
-        <div class="stat-card card-purple">
-            <div class="stat-icon-wrap bg-purple">
+        <div class="stat-card card-purple card-hover-lift card-hover-glow animate-in stagger-6">
+            <div class="stat-icon-wrap bg-purple breathe">
                 <span class="stat-icon">⏱️</span>
             </div>
             <div class="stat-number" id="stat-response">&lt;10s</div>
@@ -96,25 +100,25 @@
 <!-- Blockchain Status Card -->
 <div class="row g-3 mb-4">
     <div class="col-12">
-        <div class="dashboard-card" style="background: linear-gradient(135deg, rgba(17,24,39,0.9), rgba(30,41,59,0.9)); border: 1px solid rgba(99,102,241,0.3);">
+        <div class="dashboard-card animate-in gradient-border" style="background: linear-gradient(135deg, rgba(17,24,39,0.95), rgba(30,41,59,0.95)); animation-delay: 0.35s;">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 p-3">
                 <div class="d-flex align-items-center gap-3">
-                    <div style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:1.5rem;">⛓️</div>
+                    <div class="icon-spin-slow" style="width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#4f46e5,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:1.6rem;box-shadow:0 0 20px rgba(79,70,229,0.4);">⛓️</div>
                     <div>
-                        <div style="font-size:1.1rem;font-weight:700;color:#f1f5f9;">Blockchain Evidence Ledger</div>
+                        <div style="font-size:1.15rem;font-weight:700;color:#f1f5f9;">Blockchain Evidence Ledger</div>
                         <div style="font-size:0.8rem;color:#94a3b8;">Tamper-proof SHA-256 hash chain with optional Ethereum anchoring</div>
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-4">
                     <div class="text-center">
-                        <div style="font-size:1.5rem;font-weight:700;color:#818cf8;" id="stat-blocks">0</div>
-                        <div style="font-size:0.7rem;color:#94a3b8;">Blocks Mined</div>
+                        <div style="font-size:1.6rem;font-weight:700;color:#818cf8;" id="stat-blocks" class="count-up">0</div>
+                        <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;">Blocks Mined</div>
                     </div>
                     <div class="text-center">
-                        <div style="font-size:1.5rem;font-weight:700;color:#34d399;">✓</div>
-                        <div style="font-size:0.7rem;color:#94a3b8;">Chain Valid</div>
+                        <div style="font-size:1.6rem;font-weight:700;color:#34d399;">✓</div>
+                        <div style="font-size:0.7rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;">Chain Valid</div>
                     </div>
-                    <a href="/blockchain" class="btn btn-sm btn-outline-light">
+                    <a href="/blockchain" class="btn btn-sm btn-outline-light btn-shimmer btn-press">
                         <i class="fas fa-external-link-alt me-1"></i> Explorer
                     </a>
                 </div>
@@ -128,10 +132,12 @@
 
     <!-- Recent Incidents Table -->
     <div class="col-lg-7">
-        <div class="dashboard-card h-100">
+        <div class="dashboard-card h-100 card-hover-lift animate-in" style="animation-delay: 0.4s;">
             <div class="dashboard-card-header d-flex flex-wrap align-items-center gap-2">
-                <h5 class="mb-0 me-auto">Recent Incidents</h5>
-                <span class="live-badge">
+                <h5 class="mb-0 me-auto d-flex align-items-center gap-2">
+                    <span class="text-danger-glow">📋</span> Recent Incidents
+                </h5>
+                <span class="live-badge status-ping">
                     <span class="live-pulse"></span> LIVE
                 </span>
                 <input
@@ -141,8 +147,8 @@
                     placeholder="Search incidents…"
                     style="width:180px"
                 >
-                <button class="btn btn-sm btn-outline-secondary" id="export-csv">
-                    ⬇ Export CSV
+                <button class="btn btn-sm btn-outline-secondary btn-shimmer btn-press" id="export-csv">
+                    ⬇ Export
                 </button>
             </div>
             <div class="dashboard-card-body p-0">
@@ -160,7 +166,12 @@
                         </thead>
                         <tbody id="incidents-table">
                             <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">Loading…</td>
+                                <td colspan="6" class="text-center py-4">
+                                    <div class="d-flex flex-column align-items-center gap-2">
+                                        <div class="icon-spin" style="font-size:1.5rem;color:#ef4444;">⟳</div>
+                                        <span class="text-muted">Loading incidents...</span>
+                                    </div>
+                                </td>
                             </tr>
                         </tbody>
                     </table>
@@ -171,13 +182,18 @@
 
     <!-- Mini Live Map -->
     <div class="col-lg-5">
-        <div class="dashboard-card h-100">
-            <div class="dashboard-card-header">
+        <div class="dashboard-card h-100 card-hover-lift animate-in" style="animation-delay: 0.45s;">
+            <div class="dashboard-card-header d-flex align-items-center gap-2">
+                <span class="text-danger-glow">🗺️</span>
                 <h5 class="mb-0">Live Incident Map</h5>
+                <span class="live-dot ms-auto"></span>
             </div>
             <div class="dashboard-card-body">
-                <div id="mini-map" style="height:350px; border-radius:8px; overflow:hidden;"></div>
-                <p class="text-muted small mt-2 mb-0">📍 Showing recent SOS locations</p>
+                <div id="mini-map" style="height:350px; border-radius:10px; overflow:hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.3);"></div>
+                <p class="text-muted small mt-2 mb-0 d-flex align-items-center gap-2">
+                    <span class="map-marker-pulse" style="width:10px;height:10px;background:#ef4444;border-radius:50%;display:inline-block;"></span>
+                    Showing recent SOS locations in real-time
+                </p>
             </div>
         </div>
     </div>
@@ -189,16 +205,17 @@
 
     <!-- Incident Trend Chart -->
     <div class="col-lg-8">
-        <div class="dashboard-card">
+        <div class="dashboard-card card-hover-lift animate-in" style="animation-delay: 0.5s;">
             <div class="dashboard-card-header d-flex align-items-center gap-3">
+                <span class="text-danger-glow">📈</span>
                 <h5 class="mb-0 me-auto">Incident Trend</h5>
                 <div class="btn-group btn-group-sm" role="group" id="trend-filter">
-                    <button type="button" class="btn btn-outline-secondary active" data-range="24h">24H</button>
-                    <button type="button" class="btn btn-outline-secondary" data-range="7d">7D</button>
-                    <button type="button" class="btn btn-outline-secondary" data-range="30d">30D</button>
+                    <button type="button" class="btn btn-outline-secondary active btn-press" data-range="24h">24H</button>
+                    <button type="button" class="btn btn-outline-secondary btn-press" data-range="7d">7D</button>
+                    <button type="button" class="btn btn-outline-secondary btn-press" data-range="30d">30D</button>
                 </div>
             </div>
-            <div class="dashboard-card-body">
+            <div class="dashboard-card-body chart-animate-in">
                 <canvas id="trend-chart" height="250"></canvas>
             </div>
         </div>
@@ -206,15 +223,17 @@
 
     <!-- Response Time Chart -->
     <div class="col-lg-4">
-        <div class="dashboard-card">
-            <div class="dashboard-card-header">
+        <div class="dashboard-card card-hover-lift animate-in" style="animation-delay: 0.55s;">
+            <div class="dashboard-card-header d-flex align-items-center gap-2">
+                <span class="text-danger-glow">⚡</span>
                 <h5 class="mb-0">Response Time</h5>
             </div>
-            <div class="dashboard-card-body">
+            <div class="dashboard-card-body chart-animate-in">
                 <canvas id="response-chart" height="250"></canvas>
-                <p class="text-success small mt-2 mb-0 text-center">
-                    ✅ All responses under 10s goal
-                </p>
+                <div class="text-success small mt-3 text-center d-flex align-items-center justify-content-center gap-2">
+                    <span style="width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;"></span>
+                    All responses under 10s target
+                </div>
             </div>
         </div>
     </div>
@@ -222,10 +241,12 @@
 </div>
 
 <!-- Activity Feed Bar -->
-<div class="activity-feed-bar">
-    <span class="activity-label">📡 LIVE FEED</span>
-    <div class="activity-ticker" id="activity-feed">
-        <span>System ready — RAKSHA monitoring active</span>
+<div class="activity-feed-bar animate-in" style="animation-delay: 0.6s;">
+    <span class="activity-label d-flex align-items-center gap-2">
+        <span class="live-dot"></span> LIVE FEED
+    </span>
+    <div class="activity-ticker ticker-scroll" id="activity-feed">
+        <span>System ready — RAKSHA monitoring active — Zero cost emergency response — &lt;10s response time</span>
     </div>
 </div>
 
@@ -236,5 +257,41 @@
 <script src="/static/js/map.js"></script>
 <script>
 document.body.dataset.page = 'dashboard';
+
+// Enhanced counter animation
+function animateCounter(element, target, duration = 1000) {
+    const start = parseInt(element.textContent) || 0;
+    const increment = (target - start) / (duration / 16);
+    let current = start;
+    
+    const timer = setInterval(() => {
+        current += increment;
+        if ((increment > 0 && current >= target) || (increment < 0 && current <= target)) {
+            element.textContent = target;
+            element.classList.add('stat-number-animate');
+            setTimeout(() => element.classList.remove('stat-number-animate'), 300);
+            clearInterval(timer);
+        } else {
+            element.textContent = Math.round(current);
+        }
+    }, 16);
+}
+
+// Initialize counters when data loads
+document.addEventListener('DOMContentLoaded', () => {
+    // Counters will be animated when dashboard.js updates them
+    const counters = document.querySelectorAll('.count-up');
+    counters.forEach(counter => {
+        const observer = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+                if (mutation.type === 'characterData' || mutation.type === 'childList') {
+                    counter.classList.add('updating');
+                    setTimeout(() => counter.classList.remove('updating'), 200);
+                }
+            });
+        });
+        observer.observe(counter, { characterData: true, childList: true, subtree: true });
+    });
+});
 </script>
 {% endblock %}

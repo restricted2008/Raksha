@@ -139,17 +139,19 @@ class UserRole(db.Model):
     @staticmethod
     def has_role(user_id: str, role: Role) -> bool:
         return db.session.query(
-            UserRole.query.filter_by(
-                user_id=user_id, role=role, is_active=True
-            ).exists()
+            db.exists().where(
+                UserRole.user_id == user_id,
+                UserRole.role == role,
+                UserRole.is_active == True,
+            )
         ).scalar()
 
     @staticmethod
     def get_permissions(user_id: str) -> set:
         permissions = set()
         for user_role in UserRole.get_user_roles(user_id):
-            if user_role.role and user_role.role.value in ROLE_PERMISSIONS:
-                permissions.update(ROLE_PERMISSIONS[user_role.role.value])
+            if user_role.role and user_role.role in ROLE_PERMISSIONS:
+                permissions.update(ROLE_PERMISSIONS[user_role.role])
         return permissions
 
     def __repr__(self):

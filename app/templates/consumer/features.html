@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Features | RAKSHA</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0a0a0a;
+            --bg-surface: #111111;
+            --border-subtle: #2a2a2a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --accent-red: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+        .header {
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .logo { display: flex; align-items: center; gap: 12px; }
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+        }
+        .logo-text { font-size: 24px; font-weight: 800; color: var(--accent-red); }
+        .nav-links { display: flex; gap: 12px; }
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .nav-link:hover { background: #1a1a1a; color: var(--text-primary); }
+        
+        .hero {
+            padding: 60px 24px;
+            text-align: center;
+            background: linear-gradient(180deg, #1a0000 0%, var(--bg-base) 100%);
+        }
+        .hero h1 { font-size: 48px; font-weight: 800; margin-bottom: 16px; }
+        .hero h1 span { color: var(--accent-red); }
+        .hero p { color: var(--text-secondary); font-size: 18px; max-width: 600px; margin: 0 auto; }
+        
+        .features {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 24px 80px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 24px;
+        }
+        .feature-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 24px;
+            transition: all 0.3s;
+        }
+        .feature-card:hover {
+            border-color: var(--accent-red);
+            transform: translateY(-4px);
+        }
+        .feature-icon {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, rgba(239,68,68,0.2), rgba(239,68,68,0.05));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: var(--accent-red);
+            margin-bottom: 16px;
+        }
+        .feature-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+        .feature-desc { color: var(--text-secondary); font-size: 14px; line-height: 1.6; margin-bottom: 16px; }
+        .feature-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+        .tag {
+            background: #1a1a1a;
+            color: var(--text-secondary);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        .tag.active { background: rgba(239,68,68,0.2); color: var(--accent-red); }
+        
+        .cta-section {
+            background: var(--bg-surface);
+            border-top: 1px solid var(--border-subtle);
+            padding: 60px 24px;
+            text-align: center;
+        }
+        .cta-section h2 { font-size: 32px; margin-bottom: 24px; }
+        .cta-buttons { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+        .cta-btn {
+            padding: 14px 32px;
+            border-radius: 10px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .cta-btn.primary {
+            background: var(--accent-red);
+            color: white;
+        }
+        .cta-btn.primary:hover { background: #dc2626; }
+        .cta-btn.secondary {
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+        }
+        .cta-btn.secondary:hover { border-color: var(--accent-red); }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon"><i class="fas fa-shield-halved"></i></div>
+            <span class="logo-text">RAKSHA</span>
+        </div>
+        <nav class="nav-links">
+            <a href="/consumer/" class="nav-link">Home</a>
+            <a href="/consumer/dashboard" class="nav-link">Dashboard</a>
+            <a href="/consumer/heatmap" class="nav-link">Heatmap</a>
+        </nav>
+    </header>
+    
+    <section class="hero">
+        <h1>Complete <span>Safety</span> Ecosystem</h1>
+        <p>Every feature designed for reliability, privacy, and instant response when seconds count</p>
+    </section>
+    
+    <div class="features">
+        <!-- Core SOS -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-phone-volume"></i></div>
+            <h3 class="feature-title">Zero-Cost Missed Call SOS</h3>
+            <p class="feature-desc">Trigger emergency alerts via a simple missed call. Works without internet, smartphone, or balance. India's most accessible SOS system.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">No Internet</span>
+                <span class="tag">Feature Phones</span>
+            </div>
+        </div>
+        
+        <!-- Multi-Channel Alerts -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-bell"></i></div>
+            <h3 class="feature-title">Multi-Channel Alert Dispatch</h3>
+            <p class="feature-desc">Simultaneous SMS, Push Notifications, and Email alerts to all emergency contacts. Failover across providers ensures delivery.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">Twilio</span>
+                <span class="tag">MSG91</span>
+                <span class="tag">FCM</span>
+            </div>
+        </div>
+        
+        <!-- Cell Tower Location -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-tower-cell"></i></div>
+            <h3 class="feature-title">Cell Tower Geolocation</h3>
+            <p class="feature-desc">Locate users through cell tower triangulation when GPS is unavailable. Works with basic phones and in areas without data.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">OpenCelliD</span>
+                <span class="tag">No GPS</span>
+            </div>
+        </div>
+        
+        <!-- Blockchain Evidence -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-link"></i></div>
+            <h3 class="feature-title">Blockchain Evidence Chain</h3>
+            <p class="feature-desc">Tamper-proof evidence logging with SHA256 hashing and optional Ethereum anchoring. Court-admissible digital trail.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">SHA256</span>
+                <span class="tag">Ethereum</span>
+            </div>
+        </div>
+        
+        <!-- Authority-only Evidence Compilation -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-file-contract"></i></div>
+            <h3 class="feature-title">Blockchain Evidence Compilation</h3>
+            <p class="feature-desc">Court-ready blockchain evidence packages are generated through government and police portals with strict role-based access control.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">Authority Only</span>
+                <span class="tag">Court-Ready</span>
+            </div>
+        </div>
+        
+        <!-- Aadhaar Verification -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-id-card"></i></div>
+            <h3 class="feature-title">Aadhaar eKYC Integration</h3>
+            <p class="feature-desc">Verify user identity via UIDAI-approved providers (Setu, Signzy). OTP-based consent flow ensures privacy compliance.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">Setu API</span>
+                <span class="tag">Signzy</span>
+            </div>
+        </div>
+        
+        <!-- Crime Heatmap -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-map-location-dot"></i></div>
+            <h3 class="feature-title">Real-Time Crime Heatmap</h3>
+            <p class="feature-desc">Anonymized incident density visualization. Helps authorities allocate resources and citizens avoid high-risk areas.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">Leaflet.js</span>
+                <span class="tag">Anonymized</span>
+            </div>
+        </div>
+        
+        <!-- Abuse Detection -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-shield-virus"></i></div>
+            <h3 class="feature-title">AI Abuse Detection</h3>
+            <p class="feature-desc">Detect system abuse patterns: velocity spikes, excessive daily triggers, multi-location anomalies. Human review, never auto-block.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">ML-Based</span>
+                <span class="tag">Human Review</span>
+            </div>
+        </div>
+        
+        <!-- Government Portal -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-landmark"></i></div>
+            <h3 class="feature-title">Government Dashboard</h3>
+            <p class="feature-desc">Real-time incident monitoring for law enforcement. Jurisdiction filtering, response tracking, and analytics.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">RBAC</span>
+                <span class="tag">/govt</span>
+            </div>
+        </div>
+        
+        <!-- NGO Portal -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-hands-holding-child"></i></div>
+            <h3 class="feature-title">NGO Response Portal</h3>
+            <p class="feature-desc">Verified NGO partners receive filtered alerts based on specialization (domestic violence, trafficking, etc). Claim and track cases.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">Verified</span>
+                <span class="tag">/ngo</span>
+            </div>
+        </div>
+        
+        <!-- Emergency Contacts -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-users"></i></div>
+            <h3 class="feature-title">Emergency Contact Management</h3>
+            <p class="feature-desc">Add up to 5 trusted contacts with priority ordering. Manage alert preferences per contact (SMS, call, email).</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">Priority Order</span>
+                <span class="tag">5 Max</span>
+            </div>
+        </div>
+        
+        <!-- RBAC Permissions -->
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fas fa-user-shield"></i></div>
+            <h3 class="feature-title">Role-Based Access Control</h3>
+            <p class="feature-desc">Granular permission system: Admin, Government, NGO, Responder, Consumer. Each role sees only what they need.</p>
+            <div class="feature-tags">
+                <span class="tag active">Live</span>
+                <span class="tag">5 Roles</span>
+                <span class="tag">JWT</span>
+            </div>
+        </div>
+    </div>
+    
+    <section class="cta-section">
+        <h2>Experience It Live</h2>
+        <div class="cta-buttons">
+            <a href="/consumer/dashboard" class="cta-btn primary"><i class="fas fa-phone"></i> Trigger SOS</a>
+            <a href="/consumer/heatmap" class="cta-btn secondary"><i class="fas fa-map"></i> View Heatmap</a>
+            <a href="/consumer/dashboard" class="cta-btn secondary"><i class="fas fa-chart-line"></i> Dashboard</a>
+        </div>
+    </section>
+</body>
+</html>

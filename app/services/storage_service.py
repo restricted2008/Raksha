@@ -71,7 +71,7 @@ def download_file(url: str) -> bytes:
         import os
         upload_dir = os.path.realpath(os.path.join(os.getcwd(), 'uploads', 'evidence'))
         real_path = os.path.realpath(path)
-        if not real_path.startswith(upload_dir):
+        if not real_path.lower().startswith(upload_dir.lower()):
             raise ValueError(f"Path traversal blocked: {path}")
         with open(real_path, 'rb') as f:
             return f.read()

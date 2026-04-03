@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | RAKSHA SOS</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0a0a0a;
+            --bg-surface: #111111;
+            --bg-elevated: #1a1a1a;
+            --border-subtle: #2a2a2a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --text-muted: #666666;
+            --accent-red: #ef4444;
+            --accent-green: #22c55e;
+            --accent-amber: #f59e0b;
+            --accent-blue: #3b82f6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+        
+        /* Header */
+        .header {
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+        }
+        .logo-text {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--accent-red);
+        }
+        .header-nav {
+            display: flex;
+            gap: 16px;
+        }
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+        }
+        
+        /* Main content */
+        .main {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+        
+        /* Stats cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+        }
+        .stat-value.red { color: var(--accent-red); }
+        .stat-value.green { color: var(--accent-green); }
+        .stat-value.amber { color: var(--accent-amber); }
+        .stat-value.blue { color: var(--accent-blue); }
+        
+        /* Section */
+        .section {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-title i {
+            color: var(--accent-red);
+        }
+        
+        /* SOS Trigger */
+        .sos-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+        @media (max-width: 768px) {
+            .sos-panel { grid-template-columns: 1fr; }
+        }
+        .phone-input-group {
+            margin-bottom: 16px;
+        }
+        .phone-input-group label {
+            display: block;
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+        .phone-input {
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-size: 16px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .code-display {
+            background: var(--bg-base);
+            border: 2px solid var(--accent-red);
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+        .code-display .code {
+            font-size: 48px;
+            font-weight: 800;
+            color: var(--accent-red);
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 8px;
+        }
+        .code-display .hint {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+        .sos-btn {
+            width: 100%;
+            padding: 20px;
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 20px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            transition: all 0.2s;
+        }
+        .sos-btn:hover {
+            box-shadow: 0 0 40px rgba(239, 68, 68, 0.4);
+            transform: translateY(-2px);
+        }
+        .sos-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        /* Result display */
+        .result-area {
+            background: var(--bg-elevated);
+            border-radius: 12px;
+            padding: 20px;
+            min-height: 300px;
+        }
+        .result-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 260px;
+            color: var(--text-muted);
+        }
+        .result-placeholder i {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+        .result-success {
+            display: none;
+        }
+        .result-success.show { display: block; }
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .result-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+        .result-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .result-subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        .service-results {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .service-item {
+            background: var(--bg-surface);
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+        .service-item i {
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+        .service-item.sms i { color: var(--accent-green); }
+        .service-item.push i { color: var(--accent-blue); }
+        .service-item.email i { color: var(--accent-amber); }
+        .service-count {
+            font-size: 24px;
+            font-weight: 700;
+        }
+        .service-label {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        
+        /* Services status */
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+        }
+        .service-status {
+            background: var(--bg-elevated);
+            border-radius: 8px;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .service-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent-green);
+        }
+        .service-name {
+            font-weight: 500;
+        }
+        .service-provider {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        
+        /* Incidents table */
+        .incidents-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .incidents-table th,
+        .incidents-table td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .incidents-table th {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-badge.active {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--accent-red);
+        }
+        .status-badge.resolved {
+            background: rgba(34, 197, 94, 0.2);
+            color: var(--accent-green);
+        }
+        .view-btn {
+            padding: 6px 12px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 12px;
+            cursor: pointer;
+        }
+        
+        /* Loading */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+        .loading i {
+            font-size: 32px;
+            color: var(--accent-red);
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon"><i class="fas fa-shield-halved"></i></div>
+            <span class="logo-text">RAKSHA</span>
+        </div>
+        <nav class="header-nav">
+            <a href="/consumer/" class="nav-link">Home</a>
+            <a href="/consumer/heatmap" class="nav-link">Heatmap</a>
+            <a href="/consumer/dashboard" class="nav-link active">Dashboard</a>
+        </nav>
+    </header>
+    
+    <main class="main">
+        <!-- Stats -->
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <div class="stat-label">Total Incidents</div>
+                <div class="stat-value" id="statTotal">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Active Alerts</div>
+                <div class="stat-value red" id="statActive">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Resolved</div>
+                <div class="stat-value green" id="statResolved">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Alerts Sent</div>
+                <div class="stat-value blue" id="statAlerts">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Evidence Items</div>
+                <div class="stat-value amber" id="statEvidence">-</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Response</div>
+                <div class="stat-value green" id="statResponse">-</div>
+            </div>
+        </div>
+        
+        <!-- SOS Trigger Section -->
+        <div class="section">
+            <div class="section-header">
+                <h2 class="section-title"><i class="fas fa-exclamation-triangle"></i> Trigger SOS</h2>
+            </div>
+            <div class="sos-panel">
+                <div>
+                    <div class="phone-input-group">
+                        <label>Phone Number</label>
+                        <input type="tel" class="phone-input" id="phoneInput" placeholder="+91 98765 43210" value="+919876543210">
+                    </div>
+                    <div class="code-display">
+                        <div class="code">000</div>
+                        <div class="hint">Enter this code to trigger SOS</div>
+                    </div>
+                    <button class="sos-btn" id="sosBtn" onclick="triggerSOS()">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        TRIGGER SOS ALERT
+                    </button>
+                </div>
+                <div class="result-area">
+                    <div class="result-placeholder" id="resultPlaceholder">
+                        <i class="fas fa-shield-halved"></i>
+                        <p>Trigger SOS to see full system in action</p>
+                    </div>
+                    <div class="result-success" id="resultSuccess">
+                        <div class="result-header">
+                            <div class="result-icon"><i class="fas fa-check"></i></div>
+                            <div>
+                                <div class="result-title">SOS Triggered Successfully!</div>
+                                <div class="result-subtitle" id="incidentId">Incident #...</div>
+                            </div>
+                        </div>
+                        <div class="service-results">
+                            <div class="service-item sms">
+                                <i class="fas fa-sms"></i>
+                                <div class="service-count" id="smsCount">0</div>
+                                <div class="service-label">SMS Sent</div>
+                            </div>
+                            <div class="service-item push">
+                                <i class="fas fa-bell"></i>
+                                <div class="service-count" id="pushCount">0</div>
+                                <div class="service-label">Push Sent</div>
+                            </div>
+                            <div class="service-item email">
+                                <i class="fas fa-envelope"></i>
+                                <div class="service-count" id="emailCount">0</div>
+                                <div class="service-label">Email Sent</div>
+                            </div>
+                        </div>
+                        <div id="nextStepsList" style="font-size: 13px; color: var(--text-secondary);"></div>
+                        <button class="view-btn" style="width: 100%; margin-top: 16px; padding: 12px;" onclick="viewIncident()">
+                            <i class="fas fa-external-link-alt"></i> View Full Details
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Services Status -->
+        <div class="section">
+            <div class="section-header">
+                <h2 class="section-title"><i class="fas fa-server"></i> Backend Services Status</h2>
+            </div>
+            <div class="services-grid" id="servicesGrid">
+                <!-- Filled by JS -->
+            </div>
+        </div>
+        
+        <!-- Recent Incidents -->
+        <div class="section">
+            <div class="section-header">
+                <h2 class="section-title"><i class="fas fa-list"></i> Recent Incidents</h2>
+            </div>
+            <table class="incidents-table">
+                <thead>
+                    <tr>
+                        <th>Incident ID</th>
+                        <th>Location</th>
+                        <th>Status</th>
+                        <th>Time</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="incidentsTable">
+                    <tr><td colspan="5" class="loading"><i class="fas fa-spinner"></i></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+    
+    <script>
+        let currentIncidentId = null;
+        
+        async function loadStats() {
+            try {
+                const res = await fetch('/consumer/api/stats');
+                const data = await res.json();
+                
+                if (data.success) {
+                    document.getElementById('statTotal').textContent = data.stats.total_incidents;
+                    document.getElementById('statActive').textContent = data.stats.active_incidents;
+                    document.getElementById('statResolved').textContent = data.stats.resolved_incidents;
+                    document.getElementById('statAlerts').textContent = data.stats.total_alerts;
+                    document.getElementById('statEvidence').textContent = data.stats.total_evidence;
+                    document.getElementById('statResponse').textContent = data.stats.avg_response_time_seconds.toFixed(1) + 's';
+                    
+                    // Services
+                    const servicesGrid = document.getElementById('servicesGrid');
+                    servicesGrid.innerHTML = Object.entries(data.services_status).map(([key, svc]) => `
+                        <div class="service-status">
+                            <div class="service-dot"></div>
+                            <div>
+                                <div class="service-name">${svc.name}</div>
+                                <div class="service-provider">${svc.status}</div>
+                            </div>
+                        </div>
+                    `).join('');
+                    
+                    // Recent incidents
+                    const tbody = document.getElementById('incidentsTable');
+                    if (data.recent_incidents.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color: var(--text-muted); padding: 40px;">No incidents yet. Trigger an SOS above!</td></tr>';
+                    } else {
+                        tbody.innerHTML = data.recent_incidents.map(inc => `
+                            <tr>
+                                <td style="font-family: 'JetBrains Mono', monospace; font-size: 13px;">${inc.id.slice(0,8)}...</td>
+                                <td>${inc.location || 'Unknown'}</td>
+                                <td><span class="status-badge ${inc.status}">${inc.status.toUpperCase()}</span></td>
+                                <td style="font-size: 13px; color: var(--text-muted);">${new Date(inc.created_at).toLocaleString()}</td>
+                                <td><button class="view-btn" onclick="window.location='/consumer/track/${inc.id}'">View</button></td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to load stats:', err);
+            }
+        }
+        
+        async function triggerSOS() {
+            const phone = document.getElementById('phoneInput').value;
+            const btn = document.getElementById('sosBtn');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Triggering...';
+            
+            try {
+                const res = await fetch('/consumer/api/trigger-sos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, code: '000' })
+                });
+                
+                const data = await res.json();
+                
+                if (data.success) {
+                    currentIncidentId = data.incident.id;
+                    
+                    document.getElementById('resultPlaceholder').style.display = 'none';
+                    document.getElementById('resultSuccess').classList.add('show');
+                    
+                    document.getElementById('incidentId').textContent = `Incident #${data.incident.id.slice(0,8)}`;
+                    document.getElementById('smsCount').textContent = data.services.sms_sent;
+                    document.getElementById('pushCount').textContent = data.services.push_sent;
+                    document.getElementById('emailCount').textContent = data.services.email_sent;
+                    
+                    document.getElementById('nextStepsList').innerHTML = data.next_steps.map(s => `<div style="padding: 4px 0;">${s}</div>`).join('');
+                    
+                    // Reload stats
+                    loadStats();
+                } else {
+                    alert(data.message || 'Failed to trigger SOS');
+                }
+            } catch (err) {
+                alert('Connection error. Please try again.');
+            }
+            
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> TRIGGER SOS ALERT';
+        }
+        
+        function viewIncident() {
+            if (currentIncidentId) {
+                window.location = `/consumer/track/${currentIncidentId}`;
+            }
+        }
+        
+        // Load on page load
+        loadStats();
+    </script>
+</body>
+</html>

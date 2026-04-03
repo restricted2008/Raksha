@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Incident | RAKSHA</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0a0a0a;
+            --bg-surface: #111111;
+            --bg-elevated: #1a1a1a;
+            --border-subtle: #2a2a2a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --text-muted: #666666;
+            --accent-red: #ef4444;
+            --accent-green: #22c55e;
+            --accent-amber: #f59e0b;
+            --accent-blue: #3b82f6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+        .back-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+        }
+        .logo-text { font-size: 20px; font-weight: 800; color: var(--accent-red); }
+        
+        /* Status Banner */
+        .status-banner {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(239, 68, 68, 0.1));
+            border: 1px solid var(--accent-red);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .status-banner.resolved {
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(34, 197, 94, 0.1));
+            border-color: var(--accent-green);
+        }
+        .status-icon {
+            width: 64px;
+            height: 64px;
+            background: var(--accent-red);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            color: white;
+            animation: pulse-icon 2s infinite;
+            flex-shrink: 0;
+        }
+        .status-banner.resolved .status-icon {
+            background: var(--accent-green);
+            animation: none;
+        }
+        @keyframes pulse-icon {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+            50% { box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+        }
+        .status-info { flex: 1; }
+        .status-title { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+        .status-subtitle { color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; font-size: 14px; }
+        
+        /* Grid layout */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        
+        /* Section */
+        .section {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-title i { color: var(--accent-red); }
+        .section-title.green i { color: var(--accent-green); }
+        .section-title.blue i { color: var(--accent-blue); }
+        .section-title.amber i { color: var(--accent-amber); }
+        
+        /* Info rows */
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-label { color: var(--text-muted); font-size: 13px; }
+        .info-value { font-weight: 500; font-size: 14px; }
+        .info-value.mono { font-family: 'JetBrains Mono', monospace; }
+        
+        /* Alert badges */
+        .alert-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .alert-stat {
+            background: var(--bg-elevated);
+            border-radius: 10px;
+            padding: 16px;
+            text-align: center;
+        }
+        .alert-stat i { font-size: 24px; margin-bottom: 8px; }
+        .alert-stat.sms i { color: var(--accent-green); }
+        .alert-stat.push i { color: var(--accent-blue); }
+        .alert-stat.email i { color: var(--accent-amber); }
+        .alert-count { font-size: 28px; font-weight: 700; }
+        .alert-label { font-size: 12px; color: var(--text-muted); }
+        
+        /* Timeline */
+        .timeline-item {
+            display: flex;
+            gap: 16px;
+            padding: 12px 0;
+        }
+        .timeline-dot {
+            width: 12px;
+            height: 12px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            margin-top: 4px;
+            flex-shrink: 0;
+        }
+        .timeline-dot.pending { background: var(--text-muted); }
+        .timeline-content h4 { font-size: 14px; margin-bottom: 4px; }
+        .timeline-content p { font-size: 12px; color: var(--text-muted); }
+        
+        /* Evidence chain list */
+        .evidence-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: var(--bg-elevated);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .evidence-icon {
+            width: 40px;
+            height: 40px;
+            background: var(--bg-surface);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent-blue);
+        }
+        .evidence-info { flex: 1; }
+        .evidence-type { font-weight: 500; font-size: 14px; }
+        .evidence-hash { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+        .evidence-badge {
+            background: rgba(34, 197, 94, 0.2);
+            color: var(--accent-green);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+        
+        /* Actions */
+        .actions { display: flex; gap: 12px; margin-top: 24px; }
+        .btn {
+            flex: 1;
+            padding: 14px 20px;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: var(--accent-red); border: none; color: white; }
+        .btn-secondary { background: transparent; border: 1px solid var(--border-subtle); color: var(--text-primary); }
+        .btn-success { background: var(--accent-green); border: none; color: white; }
+        
+        .loading { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 400px; }
+        .loading i { font-size: 48px; color: var(--accent-red); margin-bottom: 16px; animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <a href="/consumer/dashboard" class="back-link"><i class="fas fa-arrow-left"></i> Dashboard</a>
+            <div class="logo">
+                <div class="logo-icon"><i class="fas fa-shield-halved"></i></div>
+                <span class="logo-text">RAKSHA</span>
+            </div>
+        </div>
+        
+        <div id="content">
+            <div class="loading">
+                <i class="fas fa-spinner"></i>
+                <p>Loading incident details...</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const incidentId = window.location.pathname.split('/').pop();
+        
+        async function loadIncident() {
+            try {
+                const res = await fetch(`/consumer/api/incident/${incidentId}/full`);
+                const data = await res.json();
+                
+                if (!res.ok) {
+                    showError(data.error || 'Incident not found');
+                    return;
+                }
+                
+                renderIncident(data);
+            } catch (err) {
+                showError('Failed to load incident');
+            }
+        }
+        
+        function showError(message) {
+            document.getElementById('content').innerHTML = `
+                <div style="text-align: center; padding: 60px;">
+                    <i class="fas fa-exclamation-triangle" style="font-size: 64px; color: var(--accent-red); margin-bottom: 20px;"></i>
+                    <h2>Error</h2>
+                    <p style="color: var(--text-secondary); margin: 16px 0;">${message}</p>
+                    <a href="/consumer/dashboard" class="btn btn-primary" style="display: inline-flex;">
+                        <i class="fas fa-arrow-left"></i> Back to Dashboard
+                    </a>
+                </div>
+            `;
+        }
+        
+        function renderIncident(data) {
+            const inc = data.incident;
+            const loc = data.location;
+            const alerts = data.alerts;
+            const evidenceChain = data.evidence_chain;
+            const timeline = data.timeline;
+            const user = data.user;
+            
+            const isActive = inc.status === 'active';
+            const statusClass = isActive ? '' : 'resolved';
+            const statusIcon = isActive ? 'exclamation-triangle' : 'check-circle';
+            const statusText = isActive ? '🚨 Emergency Active' : '✅ Resolved';
+            
+            document.getElementById('content').innerHTML = `
+                <div class="status-banner ${statusClass}">
+                    <div class="status-icon"><i class="fas fa-${statusIcon}"></i></div>
+                    <div class="status-info">
+                        <div class="status-title">${statusText}</div>
+                        <div class="status-subtitle">ID: ${inc.id}</div>
+                    </div>
+                </div>
+                
+                <div class="grid">
+                    <!-- Left Column -->
+                    <div>
+                        <!-- User & Incident Info -->
+                        <div class="section">
+                            <h3 class="section-title"><i class="fas fa-user"></i> Incident Details</h3>
+                            <div class="info-row">
+                                <span class="info-label">User</span>
+                                <span class="info-value">${user ? user.name : 'Anonymous'}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Phone</span>
+                                <span class="info-value mono">${user ? user.phone : 'N/A'}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Trigger Type</span>
+                                <span class="info-value">${inc.trigger_type.toUpperCase()}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Status</span>
+                                <span class="info-value" style="color: ${isActive ? 'var(--accent-red)' : 'var(--accent-green)'}">${inc.status.toUpperCase()}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Created</span>
+                                <span class="info-value">${new Date(inc.created_at).toLocaleString()}</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Location Info -->
+                        <div class="section">
+                            <h3 class="section-title blue"><i class="fas fa-map-marker-alt"></i> Location</h3>
+                            <div class="info-row">
+                                <span class="info-label">Address</span>
+                                <span class="info-value">${loc.address || loc.zone}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Coordinates</span>
+                                <span class="info-value mono">${loc.latitude?.toFixed(6)}, ${loc.longitude?.toFixed(6)}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Cell Tower</span>
+                                <span class="info-value mono">${loc.cell_tower_id || 'N/A'}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Accuracy</span>
+                                <span class="info-value">${loc.accuracy_meters}m</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Evidence Chain -->
+                        <div class="section">
+                            <h3 class="section-title amber"><i class="fas fa-map-pin"></i> Evidence Chain (${evidenceChain.total})</h3>
+                            ${evidenceChain.entries.map(ev => `
+                                <div class="evidence-item">
+                                    <div class="evidence-icon"><i class="fas fa-location-dot"></i></div>
+                                    <div class="evidence-info">
+                                        <div class="evidence-type">${ev.event}</div>
+                                        <div class="evidence-hash">${new Date(ev.timestamp).toLocaleString()} | ${ev.latitude?.toFixed(6)}, ${ev.longitude?.toFixed(6)}</div>
+                                    </div>
+                                    <div class="evidence-badge"><i class="fas fa-check"></i> Logged</div>
+                                </div>
+                            `).join('') || '<p style="color: var(--text-muted); text-align: center; padding: 20px;">No evidence chain entries recorded</p>'}
+                        </div>
+                    </div>
+
+                    <!-- Right Column -->
+                    <div>
+                        <!-- Alert Stats -->
+                        <div class="section">
+                            <h3 class="section-title green"><i class="fas fa-bell"></i> Alerts Dispatched</h3>
+                            <div class="alert-stats">
+                                <div class="alert-stat sms">
+                                    <i class="fas fa-sms"></i>
+                                    <div class="alert-count">${alerts.sms_count}</div>
+                                    <div class="alert-label">SMS Sent</div>
+                                </div>
+                                <div class="alert-stat push">
+                                    <i class="fas fa-bell"></i>
+                                    <div class="alert-count">${alerts.push_count}</div>
+                                    <div class="alert-label">Push Sent</div>
+                                </div>
+                                <div class="alert-stat email">
+                                    <i class="fas fa-envelope"></i>
+                                    <div class="alert-count">${alerts.email_count}</div>
+                                    <div class="alert-label">Emails Sent</div>
+                                </div>
+                            </div>
+                            ${alerts.logs.slice(0, 5).map(log => `
+                                <div class="info-row">
+                                    <span class="info-label">${log.channel.toUpperCase()}</span>
+                                    <span class="info-value" style="color: var(--accent-green)"><i class="fas fa-check"></i> ${log.status}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        
+                        <!-- Timeline -->
+                        <div class="section">
+                            <h3 class="section-title"><i class="fas fa-clock"></i> Response Timeline</h3>
+                            ${timeline.map(t => `
+                                <div class="timeline-item">
+                                    <div class="timeline-dot ${t.status === 'pending' ? 'pending' : ''}"></div>
+                                    <div class="timeline-content">
+                                        <h4>${t.event}</h4>
+                                        <p>${t.details}</p>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="actions">
+                    <button class="btn btn-secondary" onclick="loadIncident()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                    ${isActive ? `<button class="btn btn-success" onclick="resolveIncident()"><i class="fas fa-check"></i> Mark Resolved</button>` : ''}
+                    <a href="/consumer/dashboard" class="btn btn-primary"><i class="fas fa-th-large"></i> Dashboard</a>
+                </div>
+            `;
+        }
+        
+        async function resolveIncident() {
+            if (!confirm('Mark this incident as resolved?')) return;
+            
+            try {
+                const res = await fetch(`/consumer/api/incident/${incidentId}/resolve`, { method: 'POST' });
+                const data = await res.json();
+                
+                if (data.success) {
+                    loadIncident();
+                } else {
+                    alert(data.error || 'Failed to resolve');
+                }
+            } catch (err) {
+                alert('Connection error');
+            }
+        }
+        
+        loadIncident();
+    </script>
+</body>
+</html>

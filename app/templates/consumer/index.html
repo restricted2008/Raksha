@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAKSHA - Emergency SOS App</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0a0a0a;
+            --bg-surface: #111111;
+            --bg-elevated: #1a1a1a;
+            --border-subtle: #2a2a2a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --text-muted: #666666;
+            --accent-red: #ef4444;
+            --accent-red-glow: rgba(239, 68, 68, 0.5);
+            --accent-green: #22c55e;
+            --accent-amber: #f59e0b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+        }
+        
+        /* Header */
+        .header {
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+        }
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+        }
+        .logo-text {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--accent-red);
+        }
+        .nav-links {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+        }
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s;
+            padding: 8px 12px;
+            border-radius: 6px;
+        }
+        .nav-links a:hover { color: var(--text-primary); background: var(--bg-elevated); }
+        .nav-links a.back-link { 
+            color: var(--accent-amber);
+            border: 1px solid var(--accent-amber);
+        }
+        .nav-links a.back-link:hover { background: rgba(245, 158, 11, 0.1); }
+        .btn-action {
+            padding: 12px 24px;
+            background: var(--accent-red);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .btn-action:hover { box-shadow: 0 0 30px var(--accent-red-glow); }
+        
+        /* Hero */
+        .hero {
+            padding: 80px 40px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--accent-red-glow) 0%, transparent 70%);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+        .hero-content {
+            position: relative;
+            z-index: 1;
+        }
+        .hero h1 {
+            font-size: 56px;
+            font-weight: 800;
+            margin-bottom: 24px;
+            line-height: 1.1;
+        }
+        .hero h1 span { color: var(--accent-red); }
+        .hero p {
+            font-size: 20px;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto 40px;
+        }
+        .hero-stats {
+            display: flex;
+            justify-content: center;
+            gap: 60px;
+            margin-top: 60px;
+        }
+        .stat-item {
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 48px;
+            font-weight: 800;
+            color: var(--accent-red);
+        }
+        .stat-label {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+        
+        /* Features */
+        .features {
+            padding: 80px 40px;
+            background: var(--bg-surface);
+        }
+        .section-title {
+            text-align: center;
+            font-size: 36px;
+            font-weight: 700;
+            margin-bottom: 60px;
+        }
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 32px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .feature-card {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 32px;
+            transition: all 0.3s;
+        }
+        .feature-card:hover {
+            border-color: var(--accent-red);
+            transform: translateY(-4px);
+        }
+        .feature-icon {
+            width: 56px;
+            height: 56px;
+            background: rgba(239, 68, 68, 0.15);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: var(--accent-red);
+            margin-bottom: 20px;
+        }
+        .feature-card h3 {
+            font-size: 20px;
+            margin-bottom: 12px;
+        }
+        .feature-card p {
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+        
+        /* How It Works */
+        .how-it-works {
+            padding: 80px 40px;
+        }
+        .steps {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .step {
+            text-align: center;
+            max-width: 250px;
+        }
+        .step-number {
+            width: 64px;
+            height: 64px;
+            background: var(--accent-red);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: 700;
+            margin: 0 auto 20px;
+        }
+        .step h4 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+        .step p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+        
+        /* CTA */
+        .cta {
+            padding: 80px 40px;
+            text-align: center;
+            background: linear-gradient(180deg, var(--bg-base) 0%, var(--bg-surface) 100%);
+        }
+        .cta h2 {
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+        .cta p {
+            color: var(--text-secondary);
+            margin-bottom: 32px;
+        }
+        .btn-large {
+            padding: 16px 48px;
+            font-size: 18px;
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 var(--accent-red-glow); }
+            50% { box-shadow: 0 0 40px 10px var(--accent-red-glow); }
+        }
+        
+        /* Footer */
+        .footer {
+            padding: 40px;
+            text-align: center;
+            border-top: 1px solid var(--border-subtle);
+        }
+        .footer-links {
+            display: flex;
+            justify-content: center;
+            gap: 32px;
+            margin-bottom: 20px;
+        }
+        .footer-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+        }
+        .footer p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <a href="/consumer/" class="logo">
+            <div class="logo-icon"><i class="fas fa-shield-halved"></i></div>
+            <span class="logo-text">RAKSHA</span>
+        </a>
+        <nav class="nav-links">
+            <a href="/" class="back-link"><i class="fas fa-arrow-left"></i> Main Portal</a>
+            <a href="/consumer/dashboard">Dashboard</a>
+            <a href="/consumer/features">Features</a>
+            <a href="/consumer/heatmap">Heatmap</a>
+            <a href="/api/police/login">Police Portal</a>
+            <a href="/govt/">Government</a>
+            <a href="/ngo/">NGO</a>
+        </nav>
+        <a href="/consumer/dashboard" class="btn-action">
+            <i class="fas fa-bolt"></i> Trigger SOS
+        </a>
+    </header>
+    
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Your Safety.<br><span>One Missed Call Away.</span></h1>
+            <p>RAKSHA provides instant emergency response with zero-cost, zero-internet SOS alerts. Just give a missed call to trigger help.</p>
+            <a href="/consumer/dashboard" class="btn-large">
+                <i class="fas fa-phone"></i> Trigger SOS Now
+            </a>
+            
+            <div class="hero-stats">
+                <div class="stat-item">
+                    <div class="stat-value">0</div>
+                    <div class="stat-label">Cost to User</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">&lt;3s</div>
+                    <div class="stat-label">Response Time</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">24/7</div>
+                    <div class="stat-label">Always Active</div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <section class="features" id="features">
+        <h2 class="section-title">Why RAKSHA?</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fas fa-phone-slash"></i></div>
+                <h3>Zero Cost SOS</h3>
+                <p>Trigger emergency alerts with just a missed call. No internet, no balance needed. Works on any phone.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fas fa-location-dot"></i></div>
+                <h3>Instant Location Sharing</h3>
+                <p>Your location is immediately shared with emergency contacts and authorities when you trigger SOS.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fas fa-users"></i></div>
+                <h3>Multi-Channel Alerts</h3>
+                <p>SMS, Push notifications, and automated calls to your emergency contacts simultaneously.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fas fa-shield-halved"></i></div>
+                <h3>Evidence Recording</h3>
+                <p>Automatic audio/video recording with blockchain-verified timestamps for legal evidence.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fas fa-building-columns"></i></div>
+                <h3>Government Integration</h3>
+                <p>Direct alerts to police, women helpline (181), and district authorities in your area.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon"><i class="fas fa-hand-holding-heart"></i></div>
+                <h3>NGO Network</h3>
+                <p>Connected with verified NGOs providing shelter, legal aid, and counseling support.</p>
+            </div>
+        </div>
+    </section>
+    
+    <section class="how-it-works" id="how-it-works">
+        <h2 class="section-title">How It Works</h2>
+        <div class="steps">
+            <div class="step">
+                <div class="step-number">1</div>
+                <h4>Give Missed Call</h4>
+                <p>Call our SOS number and hang up, or enter code 000</p>
+            </div>
+            <div class="step">
+                <div class="step-number">2</div>
+                <h4>Alert Triggered</h4>
+                <p>Your location is captured and emergency contacts notified instantly</p>
+            </div>
+            <div class="step">
+                <div class="step-number">3</div>
+                <h4>Help Dispatched</h4>
+                <p>Authorities and volunteers are alerted to your location</p>
+            </div>
+            <div class="step">
+                <div class="step-number">4</div>
+                <h4>Track & Record</h4>
+                <p>Track response status and evidence is securely recorded</p>
+            </div>
+        </div>
+    </section>
+    
+    <section class="cta">
+        <h2>Need Immediate Help?</h2>
+        <p>Open the consumer dashboard and trigger SOS with code <strong>000</strong>.</p>
+        <a href="/consumer/dashboard" class="btn-large">
+            <i class="fas fa-bolt"></i> Open SOS Dashboard
+        </a>
+    </section>
+    
+    <footer class="footer">
+        <div class="footer-links">
+            <a href="/api/gov/login">Government Portal</a>
+            <a href="/api/ngo-portal/login">NGO Portal</a>
+            <a href="#">Privacy Policy</a>
+            <a href="#">Contact</a>
+        </div>
+        <p>&copy; 2026 RAKSHA SOS. Protecting lives with technology.</p>
+    </footer>
+</body>
+</html>

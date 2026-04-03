@@ -1,11 +1,14 @@
 import hmac
 import hashlib
 import logging
+import base64
+from urllib.parse import urlparse, urlunparse
 from functools import wraps
 from typing import List, Union
 from flask import request, jsonify, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from ..extensions import db
+from .runtime import is_live_mode
 
 logger = logging.getLogger(__name__)
 
@@ -240,9 +243,9 @@ def validate_exotel_signature(fn):
         token = current_app.config.get('EXOTEL_TOKEN', '')
 
         if not token:
-            # SECURITY WARNING: In production, token MUST be configured
-            if current_app.config.get('FLASK_ENV') == 'production':
-                logger.error("CRITICAL: EXOTEL_TOKEN not configured in production - rejecting request")
+            # SECURITY WARNING: In any live deployment, token MUST be configured
+            if is_live_mode():
+                logger.error("CRITICAL: EXOTEL_TOKEN not configured in live mode - rejecting request")
                 return jsonify({'error': 'Webhook authentication not configured'}), 503
             logger.warning("EXOTEL_TOKEN not configured - signature validation skipped (dev mode only)")
             return fn(*args, **kwargs)
@@ -256,6 +259,75 @@ def validate_exotel_signature(fn):
         if not hmac.compare_digest(signature, expected):
             logger.warning("Invalid Exotel webhook signature")
             return jsonify({'error': 'Invalid signature'}), 401
+
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def validate_twilio_signature(fn):
+    """
+    Validate Twilio webhook signature.
+    Twilio computes HMAC-SHA1 over URL + sorted form params, base64 encoded.
+    """
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        signature = request.headers.get('X-Twilio-Signature', '')
+        token = current_app.config.get('TWILIO_AUTH_TOKEN', '')
+
+        if not token:
+            if is_live_mode():
+                logger.error("CRITICAL: TWILIO_AUTH_TOKEN not configured in live mode - rejecting request")
+                return jsonify({'error': 'Webhook authentication not configured'}), 503
+            logger.warning("TWILIO_AUTH_TOKEN not configured - signature validation skipped (dev mode only)")
+            return fn(*args, **kwargs)
+
+        if not signature:
+            logger.warning("Missing Twilio webhook signature header")
+            return jsonify({'error': 'Missing signature'}), 401
+
+        # Build externally visible URL for signature validation.
+        # BASE_URL can be set in reverse-proxy/container environments (Azure Container Apps, Docker ingress).
+        base_url = str(current_app.config.get('BASE_URL', '')).strip().rstrip('/')
+        if base_url:
+            parsed = urlparse(request.url)
+            request_url = f"{base_url}{parsed.path}"
+            if parsed.query:
+                request_url = f"{request_url}?{parsed.query}"
+        else:
+            request_url = request.url
+
+        params = request.form.to_dict(flat=True) if request.form else {}
+        data = request.get_json(silent=True)
+        if isinstance(data, dict):
+            for k, v in data.items():
+                if k not in params:
+                    params[k] = '' if v is None else str(v)
+
+        expected_payload = request_url + ''.join(f'{k}{params[k]}' for k in sorted(params))
+        digest = hmac.new(token.encode(), expected_payload.encode(), hashlib.sha1).digest()
+        expected_signature = base64.b64encode(digest).decode()
+
+        if not hmac.compare_digest(signature, expected_signature):
+            # Fallback: try normalizing URL by removing explicit default port.
+            parsed_url = urlparse(request_url)
+            host = parsed_url.netloc.replace(':80', '').replace(':443', '')
+            normalized_url = urlunparse((
+                parsed_url.scheme,
+                host,
+                parsed_url.path,
+                parsed_url.params,
+                parsed_url.query,
+                parsed_url.fragment,
+            ))
+            normalized_payload = normalized_url + ''.join(f'{k}{params[k]}' for k in sorted(params))
+            normalized_digest = hmac.new(
+                token.encode(), normalized_payload.encode(), hashlib.sha1
+            ).digest()
+            normalized_signature = base64.b64encode(normalized_digest).decode()
+
+            if not hmac.compare_digest(signature, normalized_signature):
+                logger.warning("Invalid Twilio webhook signature")
+                return jsonify({'error': 'Invalid signature'}), 401
 
         return fn(*args, **kwargs)
     return wrapper

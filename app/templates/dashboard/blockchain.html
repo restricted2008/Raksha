@@ -43,6 +43,9 @@
         <button class="btn btn-sm btn-outline-success" id="verify-chain-btn" onclick="verifyFullChain()">
             <i class="fas fa-shield-halved me-1"></i> Verify Chain
         </button>
+        <button class="btn btn-sm btn-outline-warning" onclick="exportChain()">
+            <i class="fas fa-download me-1"></i> Export
+        </button>
         <button class="btn btn-sm btn-outline-info" id="refresh-chain-btn" onclick="loadBlockchain()">
             <i class="fas fa-sync me-1"></i> Refresh
         </button>
@@ -117,6 +120,8 @@ async function loadBlockchain() {
             const stats = await statsRes.json();
             const el = document.getElementById('chain-length');
             if (el) el.textContent = stats.chain_length || 0;
+            const anchoredEl = document.getElementById('chain-anchored');
+            if (anchoredEl) anchoredEl.textContent = stats.anchored_to_ethereum || 0;
         }
 
         // Load chain
@@ -228,6 +233,23 @@ async function verifySingleEvidence() {
     } catch (err) {
         resultDiv.classList.remove('d-none');
         resultDiv.innerHTML = '<div class="alert alert-danger">Verification failed. Check evidence ID.</div>';
+    }
+}
+
+async function exportChain() {
+    try {
+        const res = await fetch(API + '/chain/export', { headers: headers() });
+        if (!res.ok) { alert('Export failed'); return; }
+        const data = await res.json();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `raksha-blockchain-${new Date().toISOString().slice(0,10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+    } catch (err) {
+        console.error('Export error:', err);
     }
 }
 

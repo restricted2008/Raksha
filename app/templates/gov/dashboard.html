@@ -1,0 +1,315 @@
+{% extends "gov/base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Stats Grid -->
+<div class="stat-grid animate-fade-in">
+    <div class="stat-card critical animate-slide-up" style="--delay: 0.1s">
+        <div class="stat-icon critical">
+            <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <div class="stat-value" id="activeIncidents">--</div>
+        <div class="stat-label">Active Emergencies</div>
+    </div>
+
+    <div class="stat-card warning animate-slide-up" style="--delay: 0.2s">
+        <div class="stat-icon warning">
+            <i class="fas fa-clock"></i>
+        </div>
+        <div class="stat-value" id="pendingCases">--</div>
+        <div class="stat-label">Pending Assignment</div>
+    </div>
+
+    <div class="stat-card info animate-slide-up" style="--delay: 0.3s">
+        <div class="stat-icon info">
+            <i class="fas fa-user-check"></i>
+        </div>
+        <div class="stat-value" id="myCases">--</div>
+        <div class="stat-label">My Active Cases</div>
+    </div>
+
+    <div class="stat-card success animate-slide-up" style="--delay: 0.4s">
+        <div class="stat-icon success">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-value" id="resolvedToday">--</div>
+        <div class="stat-label">Resolved Today</div>
+    </div>
+</div>
+
+<!-- Main Content Grid -->
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
+    <!-- Recent Incidents -->
+    <div class="card animate-fade-in" style="--delay: 0.3s">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fas fa-fire" style="color: var(--accent-primary); margin-right: 8px;"></i>
+                Recent Incidents
+            </h3>
+            <a href="{{ url_for('gov_portal.gov_incidents') }}" class="btn btn-ghost">
+                View All <i class="fas fa-arrow-right"></i>
+            </a>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Type</th>
+                        <th>Location</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="recentIncidentsTable">
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 40px;">
+                            <div class="loading-spinner" style="margin: 0 auto;"></div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Quick Actions & Alerts -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        <!-- Quick Actions -->
+        <div class="card animate-fade-in" style="--delay: 0.4s">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-bolt" style="color: var(--gov-accent); margin-right: 8px;"></i>
+                    Quick Actions
+                </h3>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <a href="{{ url_for('gov_portal.gov_incidents') }}?status=active" class="btn btn-danger" style="justify-content: center;">
+                    <i class="fas fa-exclamation-circle"></i>
+                    View Active Emergencies
+                </a>
+                <a href="{{ url_for('gov_portal.gov_assignments') }}" class="btn btn-primary" style="justify-content: center;">
+                    <i class="fas fa-tasks"></i>
+                    My Assignments
+                </a>
+                <a href="{{ url_for('gov_portal.gov_reports') }}" class="btn btn-ghost" style="justify-content: center;">
+                    <i class="fas fa-chart-bar"></i>
+                    Generate Report
+                </a>
+            </div>
+        </div>
+
+        <!-- Live Alerts -->
+        <div class="card animate-fade-in" style="--delay: 0.5s">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-bell" style="color: var(--accent-primary); margin-right: 8px;"></i>
+                    Live Alerts
+                    <span class="badge badge-active" style="margin-left: 8px;">
+                        <span class="pulse-dot"></span> LIVE
+                    </span>
+                </h3>
+            </div>
+
+            <div id="liveAlerts" style="display: flex; flex-direction: column; gap: 12px; max-height: 300px; overflow-y: auto;">
+                <div style="text-align: center; padding: 20px; color: var(--text-muted);">
+                    <i class="fas fa-check-circle" style="font-size: 24px; margin-bottom: 8px;"></i>
+                    <p>No new alerts</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Jurisdiction Info -->
+        <div class="card animate-fade-in" style="--delay: 0.6s">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-map-pin" style="color: var(--info); margin-right: 8px;"></i>
+                    My Jurisdiction
+                </h3>
+            </div>
+
+            <div style="color: var(--text-secondary); font-size: 14px;">
+                <p><strong>State:</strong> <span id="jurisdictionState">--</span></p>
+                <p style="margin-top: 8px;"><strong>District:</strong> <span id="jurisdictionDistrict">--</span></p>
+                <p style="margin-top: 8px;"><strong>Department:</strong> <span id="jurisdictionDept">--</span></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .pulse-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        background: currentColor;
+        border-radius: 50%;
+        animation: pulse 2s infinite;
+    }
+
+    .alert-item {
+        padding: 12px;
+        background: var(--bg-elevated);
+        border-radius: 8px;
+        border-left: 3px solid var(--accent-primary);
+    }
+
+    .alert-item.new {
+        animation: slideIn 0.3s ease;
+    }
+
+    .alert-time {
+        font-size: 11px;
+        color: var(--text-muted);
+    }
+
+    .alert-text {
+        font-size: 13px;
+        color: var(--text-primary);
+        margin-top: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let pollingInterval;
+
+    async function loadDashboard() {
+        try {
+            const data = await apiRequest('/dashboard/stats');
+            
+            if (data && data.success) {
+                const stats = data.stats;
+                
+                // Animate counter updates
+                animateCounter('activeIncidents', stats.active_incidents || 0);
+                animateCounter('pendingCases', stats.pending_cases || 0);
+                animateCounter('myCases', stats.my_cases || 0);
+                animateCounter('resolvedToday', stats.resolved_today || 0);
+                
+                // Jurisdiction info
+                document.getElementById('jurisdictionState').textContent = stats.jurisdiction?.state || '--';
+                document.getElementById('jurisdictionDistrict').textContent = stats.jurisdiction?.district || '--';
+                document.getElementById('jurisdictionDept').textContent = stats.department || '--';
+            }
+        } catch (err) {
+            console.error('Failed to load dashboard stats:', err);
+        }
+    }
+
+    async function loadRecentIncidents() {
+        try {
+            const data = await apiRequest('/incidents?per_page=5&status=active');
+            
+            if (data && data.success) {
+                const tbody = document.getElementById('recentIncidentsTable');
+                
+                if (data.incidents.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                                <i class="fas fa-shield-check" style="font-size: 32px; margin-bottom: 12px;"></i>
+                                <p>No active incidents</p>
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+                
+                tbody.innerHTML = data.incidents.map(inc => `
+                    <tr>
+                        <td>
+                            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px;">
+                                ${inc.id?.slice(0, 8) || '--'}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge badge-${inc.status === 'active' ? 'active' : 'info'}">
+                                ${inc.trigger_type || 'SOS'}
+                            </span>
+                        </td>
+                        <td>${inc.zone || inc.address || 'Unknown'}</td>
+                        <td>${formatDate(inc.created_at)}</td>
+                        <td>
+                            <span class="badge badge-${inc.status === 'active' ? 'active' : 'resolved'}">
+                                ${inc.status || 'unknown'}
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('gov_portal.gov_incidents') }}?id=${inc.id}" class="btn btn-ghost" style="padding: 6px 12px; font-size: 12px;">
+                                View
+                            </a>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        } catch (err) {
+            console.error('Failed to load recent incidents:', err);
+        }
+    }
+
+    function animateCounter(elementId, target) {
+        const el = document.getElementById(elementId);
+        const current = parseInt(el.textContent) || 0;
+        const duration = 1000;
+        const steps = 30;
+        const stepTime = duration / steps;
+        const increment = (target - current) / steps;
+        
+        let step = 0;
+        const timer = setInterval(() => {
+            step++;
+            const value = Math.round(current + increment * step);
+            el.textContent = value;
+            
+            if (step >= steps) {
+                el.textContent = target;
+                clearInterval(timer);
+            }
+        }, stepTime);
+    }
+
+    function addLiveAlert(message, type = 'danger') {
+        const container = document.getElementById('liveAlerts');
+        const alert = document.createElement('div');
+        alert.className = 'alert-item new';
+        alert.innerHTML = `
+            <div class="alert-time">${new Date().toLocaleTimeString()}</div>
+            <div class="alert-text">${message}</div>
+        `;
+        container.insertBefore(alert, container.firstChild);
+        
+        // Keep only last 5 alerts
+        while (container.children.length > 5) {
+            container.removeChild(container.lastChild);
+        }
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!getToken()) {
+            window.location.href = '{{ url_for("gov_portal.gov_login") }}';
+            return;
+        }
+        
+        loadDashboard();
+        loadRecentIncidents();
+        
+        // Poll for updates every 30 seconds
+        pollingInterval = setInterval(() => {
+            loadDashboard();
+            loadRecentIncidents();
+        }, 30000);
+    });
+
+    // Cleanup on page leave
+    window.addEventListener('beforeunload', () => {
+        if (pollingInterval) clearInterval(pollingInterval);
+    });
+</script>
+{% endblock %}

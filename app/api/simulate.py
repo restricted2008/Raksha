@@ -11,10 +11,14 @@ import uuid
 import time
 import logging
 import threading
+import hmac
+import hashlib
 from datetime import datetime, timezone
+from urllib.parse import urlencode
 
 import requests
 from flask import Blueprint, request, jsonify, current_app
+from ..utils.runtime import is_demo_mode
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +70,7 @@ def _send_fake_webhook(app, phone: str) -> None:
     with app.app_context():
         base_url = app.config.get('BASE_URL', 'http://localhost:5000')
         target = f"{base_url}/api/sos"
+        exotel_token = app.config.get('EXOTEL_TOKEN', '')
 
     logger.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
     logger.info(f"[EXOTEL-SIM] 📞 Incoming call from +91{masked}")
@@ -81,16 +86,22 @@ def _send_fake_webhook(app, phone: str) -> None:
     logger.info(f"[EXOTEL-SIM] 🚨 Triggering SOS webhook → {target}")
 
     payload = _exotel_payload(phone)
+    encoded_body = urlencode(payload).encode()
+    headers = {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': 'ExotelWebhook/1.0',
+        'X-Exotel-Sim': 'true',
+    }
+    if exotel_token:
+        headers['X-Exotel-Signature'] = hmac.new(
+            exotel_token.encode(), encoded_body, hashlib.sha256
+        ).hexdigest()
 
     try:
         resp = requests.post(
             target,
             data=payload,                      # form-encoded — exactly like Exotel
-            headers={
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'User-Agent': 'ExotelWebhook/1.0',
-                'X-Exotel-Sim': 'true',
-            },
+            headers=headers,
             timeout=10,
         )
         logger.info(f"[EXOTEL-SIM] ✅ Webhook delivered — HTTP {resp.status_code}")
@@ -113,10 +124,8 @@ def simulate_call():
 
     Disabled in production — returns 404.
     """
-    if current_app.config.get('ENV') == 'production' \
-            or not current_app.config.get('TESTING') and not current_app.debug:
-        # Gate: only available in dev / demo mode
-        pass  # allow through — remove this block to hard-disable in prod
+    if not is_demo_mode():
+        return jsonify({'error': 'Not found'}), 404
 
     phone = request.args.get('phone', '').strip()
     if not phone or not phone.isdigit() or len(phone) != 10:

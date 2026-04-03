@@ -145,16 +145,20 @@ def _lookup_google_geolocation(cell_tower_id: str, api_key: str) -> dict | None:
         return None
 
     mcc, mnc, lac, cid = parts
+    try:
+        cell_payload = {
+            'mobileCountryCode': int(mcc),
+            'mobileNetworkCode': int(mnc),
+            'locationAreaCode': int(lac),
+            'cellId': int(cid),
+        }
+    except (ValueError, TypeError):
+        logger.warning(f"Invalid cell tower ID format: {cell_tower_id}")
+        return None
+
     resp = requests.post(
         f'https://www.googleapis.com/geolocation/v1/geolocate?key={api_key}',
-        json={
-            'cellTowers': [{
-                'mobileCountryCode': int(mcc),
-                'mobileNetworkCode': int(mnc),
-                'locationAreaCode': int(lac),
-                'cellId': int(cid),
-            }],
-        },
+        json={'cellTowers': [cell_payload]},
         timeout=5,
     )
 

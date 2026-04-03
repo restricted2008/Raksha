@@ -2,14 +2,19 @@
   "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
   "contentVersion": "1.0.0.0",
   "parameters": {
-    "environment": { "value": "prod" },
-    "location": { "value": "centralindia" },
-    "imageTag": { "value": "latest" },
-    "acrLoginServer": { "value": "rakshaacr.azurecr.io" },
-    "dbPassword": { "value": "REPLACE_WITH_STRONG_PASSWORD" },
-    "redisPassword": { "value": "REPLACE_WITH_REDIS_KEY" },
-    "secretKey": { "value": "REPLACE_WITH_64_CHAR_HEX" },
-    "jwtSecretKey": { "value": "REPLACE_WITH_64_CHAR_HEX" },
-    "encryptionKey": { "value": "REPLACE_WITH_FERNET_KEY" }
+    "environment":       { "value": "prod" },
+    "location":          { "value": "centralindia" },
+    "imageTag":          { "value": "latest" },
+    "acrLoginServer":    { "value": "rakshaacr.azurecr.io" },
+    "dbPassword":        { "value": "REPLACE_WITH_STRONG_PASSWORD" },
+    "redisUrl":          { "value": "rediss://default:REPLACE_WITH_REDIS_CLOUD_PASSWORD@REPLACE_WITH_HOST.redis.cloud:PORT" },
+    "secretKey":         { "value": "REPLACE_WITH_64_CHAR_HEX" },
+    "jwtSecretKey":      { "value": "REPLACE_WITH_64_CHAR_HEX" },
+    "encryptionKey":     { "value": "REPLACE_WITH_FERNET_KEY" },
+    "twilioAccountSid":  { "value": "ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" },
+    "twilioPhoneNumber": { "value": "+91XXXXXXXXXX" },
+    "twilioAuthToken":   { "value": "REPLACE_WITH_TWILIO_AUTH_TOKEN" },
+    "exotelToken":       { "value": "REPLACE_WITH_EXOTEL_TOKEN" },
+    "kookooApiKey":      { "value": "REPLACE_WITH_KOOKOO_API_KEY" }
   }
 }

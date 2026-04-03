@@ -106,7 +106,8 @@ def notify_nearby_volunteers(self, incident_id: str, radius_km: float = 5.0):
             from app.models.volunteer import Volunteer
             from app.services.notification_service import send_sos_alert_to_volunteers
 
-            incident = app.extensions['sqlalchemy'].session.get(Incident, incident_id)
+            from app.extensions import db
+            incident = db.session.get(Incident, incident_id)
             if not incident or not incident.latitude or not incident.longitude:
                 logger.info(f"[Celery] Volunteer notify skipped {incident_id}: no location")
                 return {'notified': 0}

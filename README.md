@@ -15,7 +15,7 @@ RAKSHA is a production-grade women's safety emergency response platform. A singl
 ## Features
 
 **SOS Triggers**
-- Missed call via Exotel (zero cost) with KooKoo IVR fallback
+- Missed call via Twilio (primary) -> KooKoo (fallback)
 - In-app SOS button (`POST /api/sos/trigger`) with GPS location
 - Idempotency protection prevents duplicate triggers
 
@@ -50,7 +50,7 @@ RAKSHA is a production-grade women's safety emergency response platform. A singl
 User Phone (Missed Call / App)
         |
         v
-  Exotel / KooKoo Webhook  OR  POST /api/sos/trigger (JWT)
+  Twilio / KooKoo Webhook  OR  POST /api/sos/trigger (JWT)
         |
         v
   Idempotency Check (Redis -> DB fallback)
@@ -81,38 +81,50 @@ User Phone (Missed Call / App)
 ## Quick Start
 
 ### Prerequisites
-- Python 3.11+
+- Docker Desktop
 
-### Install & Run
+### Run Full Dev Stack (Postgres + Redis + Flask + Celery)
 
 ```bash
-git clone https://github.com/DaredragonDevill/MORDERN-SOS.git
-cd MORDERN-SOS
+git clone https://github.com/yourusername/raksha.git
+cd raksha
 
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# Linux/Mac
-source .venv/bin/activate
-
-pip install -r requirements.txt
-cp .env.example .env
-python wsgi.py
+# Start everything (first run takes 3-5 min)
+docker compose -f docker-compose.dev.yml up --build
 ```
 
-App launches at **http://127.0.0.1:5000** — no API keys needed for local dev (services use dev mocks).
+App launches at **http://localhost:5000** — no API keys needed for local dev (services degrade gracefully).
+
+For complete student workflow (localhost + Postman + testing + Azure credits deployment), see:
+`docs/HACKATHON_BACKEND_SETUP.md`
+
+### Simulate an SOS (no Twilio needed)
+
+```bash
+# Trigger a fake missed-call SOS from any number
+curl "http://localhost:5000/simulate-call?phone=9876543210"
+
+# Health check
+curl http://localhost:5000/health
+```
+
+### Common Dev Commands
+
+| Task | Command |
+|------|---------|
+| Start stack | `docker compose -f docker-compose.dev.yml up --build` |
+| Stop | `docker compose -f docker-compose.dev.yml down` |
+| Wipe DB + restart fresh | `docker compose -f docker-compose.dev.yml down -v && docker compose -f docker-compose.dev.yml up --build` |
+| View logs | `docker compose -f docker-compose.dev.yml logs -f` |
+| Open DB shell | `docker compose -f docker-compose.dev.yml exec db psql -U raksha -d raksha_db` |
+| Run tests | `docker compose -f docker-compose.dev.yml exec web python -m pytest tests/ -v --tb=short` |
+| Seed data | `docker compose -f docker-compose.dev.yml exec web python scripts/seed_db.py` |
 
 ### Generate Secrets (for production)
 
 ```bash
-python -c "import os; print(os.urandom(32).hex())"                        # SECRET_KEY / JWT_SECRET_KEY
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # ENCRYPTION_KEY
-```
-
-### Seed Sample Data
-
-```bash
-python scripts/seed_db.py
+python -c "import os; print(os.urandom(32).hex())"
+python -c "import os, base64; print(base64.b64encode(os.urandom(32)).decode())"
 ```
 
 ---
@@ -123,7 +135,7 @@ All `/api/*` endpoints (except register, verify-phone, health) require: `Authori
 
 | Group | Key Endpoints | Auth |
 |-------|--------------|------|
-| **SOS** | `POST /api/sos` (Exotel webhook), `POST /api/sos/kookoo` (KooKoo), `POST /api/sos/trigger` (app), `GET /api/sos/status/<id>` | Webhook sig / JWT |
+| **SOS** | `POST /api/sos` (primary voice ingress: Twilio -> KooKoo), `POST /api/sos/twilio`, `POST /api/sos/kookoo`, `POST /api/sos/trigger` (app), `GET /api/sos/status/<id>` | Webhook sig / JWT |
 | **Users** | `POST /api/users/register`, `POST /api/users/verify-phone`, `GET/PUT /api/users/profile`, `DELETE /api/users/account` | None / JWT |
 | **Contacts** | `GET/POST /api/contacts`, `PUT/DELETE /api/contacts/<id>` | JWT |
 | **Evidence** | `POST /api/evidence/upload` (50MB max), `GET /api/evidence/<incident_id>`, `GET /api/evidence/verify/<id>` | JWT |
@@ -132,64 +144,189 @@ All `/api/*` endpoints (except register, verify-phone, health) require: `Authori
 | **Dashboard** | `GET /api/dashboard/stats`, `GET /api/dashboard/incidents`, `PUT /api/dashboard/incident/<id>/status` | JWT / Admin |
 | **Heatmap** | `GET /api/heatmap/data`, `GET /api/heatmap/generate` | JWT |
 | **NGO** | `GET/POST /api/ngo/partners`, `PUT /api/ngo/partners/<id>/verify` | JWT / Admin |
+| **Simulate** | `GET /simulate-call?phone=XXXXXXXXXX` | None (dev/demo) |
 | **Health** | `GET /health` | None |
 
 ---
 
 ## Deployment
 
-### Local Dev (SQLite, no external services)
+### Option 1 — Student Prototype (Azure Credits Only)
 
-```bash
-python wsgi.py
+Designed for students with no paid subscriptions. Uses only Azure resources + your Azure credits.
+
+#### What this path deploys
+
+- Azure Container App (single web app, min replicas 0)
+- Azure Container Registry (stores image)
+- Azure Blob Storage (evidence objects)
+- SQLite-in-container DB for fast prototype demos
+- Dev OTP mode enabled (`123456`) so Postman demos work immediately
+
+#### Deploy in one command (PowerShell)
+
+```powershell
+.\azure\deploy_prototype.ps1 `
+  -ResourceGroup "raksha-proto-rg" `
+  -Location "centralindia" `
+  -ContainerAppName "raksha-prototype" `
+  -ContainerEnvName "raksha-proto-env"
 ```
 
-### Docker Compose (5 containers)
+The script automatically:
+1. Creates resource group
+2. Creates/reuses ACR
+3. Builds and pushes Docker image in ACR
+4. Creates/reuses Container Apps environment
+5. Creates Storage Account + `raksha-evidence` blob container
+6. Generates secrets and deploys/updates the Container App
 
-```bash
-cp .env.example .env    # fill in production values
-docker-compose up -d --build
-curl http://localhost/health
+```powershell
+az containerapp show \
+  --resource-group raksha-proto-rg \
+  --name raksha-prototype \
+  --query "properties.configuration.ingress.fqdn" -o tsv
 ```
 
-| Container | Image | Resources |
-|-----------|-------|-----------|
-| `raksha_web` | Python 3.11 + Gunicorn (4 workers) | 512MB / 1 CPU |
-| `raksha_celery` | Celery worker (2 concurrency) | 256MB |
-| `raksha_db` | PostgreSQL 15 Alpine | 256MB |
-| `raksha_redis` | Redis 7 Alpine | 128MB |
-| `raksha_nginx` | Nginx Alpine (SSL, HTTP/2, gzip) | — |
-
-### Azure Container Apps (Production)
-
-```bash
-cp azure/params.example.json azure/params.json   # fill in secrets
-chmod +x azure/deploy.sh
-./azure/deploy.sh prod
+```powershell
+Invoke-RestMethod https://<your-fqdn>/health
 ```
 
-Deploys: Container App (auto-scaling 1-5 replicas) + PostgreSQL Flexible Server + Azure Cache for Redis + Blob Storage + Key Vault.
+#### Prototype cost (approximate, billed from Azure credits)
 
-CI/CD via GitHub Actions: push to `main` triggers test -> build -> deploy automatically (see `.github/workflows/deploy.yml`).
+| Service | Tier | Cost |
+|---------|------|------|
+| Azure Container Apps (single app) | Consumption (min replicas 0) | very low for demos |
+| Azure Container Registry | Basic | low |
+| Azure Blob Storage | Standard LRS | very low |
+| **Total** | | fully covered by Azure student credits for hackathon prototypes |
+
+Full student setup + localhost + Postman flow: `docs/HACKATHON_BACKEND_SETUP.md`
+
+---
+
+### Option 2 — Production (Bicep IaC, ~$45/month)
+
+Uses Azure Container Apps + PostgreSQL Flexible Server + Azure Cache for Redis + Key Vault.
+
+```bash
+# Fill in secrets
+cp azure/params.example.json azure/params.json
+
+# Create ACR and push image
+az group create --name raksha-prod-rg --location centralindia
+az acr create --resource-group raksha-prod-rg --name rakshaacr --sku Basic --admin-enabled true
+az acr login --name rakshaacr
+docker build -t rakshaacr.azurecr.io/raksha:latest .
+docker push rakshaacr.azurecr.io/raksha:latest
+
+# Deploy everything via Bicep
+az deployment group create \
+  --resource-group raksha-prod-rg \
+  --template-file azure/main.bicep \
+  --parameters azure/params.json
+
+# Get outputs (URL, DB host, Redis host)
+az deployment group show \
+  --resource-group raksha-prod-rg \
+  --name main \
+  --query properties.outputs
+```
+
+#### Production cost breakdown
+
+| Service | Tier | Cost |
+|---------|------|------|
+| Azure Container Apps (web + worker) | Consumption | ~$8 |
+| PostgreSQL Flexible Server | Standard_B1ms | ~$15 |
+| Azure Cache for Redis | Basic C0 | ~$16 |
+| Container Registry | Basic | ~$5 |
+| Azure Blob Storage | Standard LRS | ~$1 |
+| **Total** | | **~$45/mo** |
+
+---
+
+### Updating After Code Changes
+
+```bash
+docker build -t yourdockerhubusername/raksha:latest .
+docker push yourdockerhubusername/raksha:latest
+
+az containerapp update --resource-group raksha-hack-rg --name raksha-web \
+  --image yourdockerhubusername/raksha:latest
+
+az containerapp update --resource-group raksha-hack-rg --name raksha-worker \
+  --image yourdockerhubusername/raksha:latest
+```
+
+---
+
+## Voice SOS — Twilio Setup
+
+### Configure Twilio
+
+1. Sign up at [twilio.com/try-twilio](https://twilio.com/try-twilio) — get $15.50 free credit
+2. Console → Phone Numbers → Buy a Number → search India (+91) (~$1 from trial)
+3. Click your number → **Voice Configuration**
+4. Set **"A call comes in"** → Webhook → `https://your-app-url/api/sos`
+5. Method: **HTTP POST** → Save
+
+### Voice SOS provider options
+
+| Provider | India Number | SMS | Free Credit |
+|----------|-------------|-----|-------------|
+| **Twilio** | ~₹80/mo | ✓ | $15.50 |
+| **Plivo** | ~₹40/mo | ✓ | $0.90 |
+| **Simulate endpoint** | Free | — | Free |
+
+### Demo mode (no real telephony)
+
+```bash
+# Trigger a full SOS flow without any phone or Twilio account
+curl "https://your-app-url/simulate-call?phone=9876543210"
+
+# Watch it live
+az containerapp logs show --resource-group raksha-hack-rg --name raksha-web --follow
+```
+
+Output:
+```
+[EXOTEL-SIM] 📞 Incoming call from +91*****3210
+[EXOTEL-SIM]    Telecom delay  : 1.5s (simulated)
+[EXOTEL-SIM] 📵 Call dropped → Status: no-answer
+[EXOTEL-SIM] 🚨 Triggering SOS webhook → /api/sos
+[EXOTEL]    SOS incident created: uuid-xxxx
+[EXOTEL]    Dispatching alerts...
+```
 
 ---
 
 ## Environment Variables
 
-See [.env.example](.env.example) for the full template. Key variables:
+Two env files are provided:
+
+| File | Purpose |
+|------|---------|
+| `.env.dev` | Local Docker dev stack (`docker-compose.dev.yml`) |
+| `.env` | Production / staging reference |
+
+Key variables:
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
 | `SECRET_KEY` | Yes | Flask session signing |
 | `JWT_SECRET_KEY` | Yes | JWT token signing |
-| `ENCRYPTION_KEY` | Yes | Fernet key for Aadhaar hashing |
+| `ENCRYPTION_KEY` | Yes | Base64-encoded 32-byte AES key for Aadhaar hashing |
 | `DATABASE_URL` | Prod | PostgreSQL URI (SQLite in dev) |
+| `SOS_VOICE_PROVIDER_ORDER` | No | Voice provider order for `/api/sos` (default: `twilio,kookoo`) |
 | `REDIS_URL` | Prod | Rate limiting, OTP storage, idempotency |
-| `MSG91_API_KEY` | Prod | SMS alerts |
-| `EXOTEL_SID` / `EXOTEL_TOKEN` | Prod | Missed call detection |
+| `RATELIMIT_STORAGE_URI` | Recommended | Flask-Limiter shared backend (`memory://` in prototype, Redis in prod) |
+| `DEV_FIXED_OTP` | Dev only | Fixed OTP for localhost/Postman demo (`123456`) |
+| `MSG91_API_KEY` | Prod | SMS alerts (OTP + emergency contacts) |
 | `AZURE_STORAGE_CONNECTION_STRING` | Prod | Evidence blob storage |
 | `FIREBASE_CREDENTIALS_PATH` | Prod | Push notifications |
 | `SETU_CLIENT_ID` / `SETU_CLIENT_SECRET` | Prod | Aadhaar eKYC (Signzy as fallback) |
+| `FLASK_ENV` | Yes | `development` / `staging` / `production` |
 
 All services gracefully degrade in dev — no keys needed to run locally.
 
@@ -230,12 +367,13 @@ python -m flake8 app/ tests/ --max-line-length=120
 ## Project Structure
 
 ```
-RAKSHA/
+raksha/
 ├── app/
 │   ├── __init__.py                    # App factory
 │   ├── extensions.py                  # SQLAlchemy, JWT, Limiter, CORS, Mail
 │   ├── api/                           # 12 route blueprints (50 endpoints)
 │   │   ├── sos.py                     # SOS webhooks + app trigger + idempotency
+│   │   ├── simulate.py                # /simulate-call demo endpoint
 │   │   ├── users.py                   # Registration, auth, profile
 │   │   ├── contacts.py               # Emergency contacts CRUD
 │   │   ├── evidence.py               # Evidence upload + verification
@@ -270,12 +408,12 @@ RAKSHA/
 │   │   ├── fir_service.py            # FIR compilation
 │   │   ├── abuse_detection_service.py
 │   │   ├── heatmap_service.py
-│   │   ├── exotel_service.py
-│   │   └── kookoo_service.py
+│   │   ├── exotel_service.py         # Incoming call webhook parser
+│   │   └── kookoo_service.py         # KooKoo IVR webhook parser
 │   ├── utils/
 │   │   ├── retry.py                  # CircuitBreaker + @retry_with_backoff
 │   │   ├── crypto.py                 # SHA-256, AES-256, HMAC
-│   │   ├── decorators.py             # @admin_required, @validate_exotel
+│   │   ├── decorators.py             # @admin_required, @validate_webhook_signature
 │   │   ├── validators.py             # Phone, Aadhaar, UUID, email
 │   │   └── helpers.py                # Pagination, SMS formatting
 │   ├── templates/                     # Jinja2 (dashboard + email templates)
@@ -285,15 +423,20 @@ RAKSHA/
 │   ├── main.bicep                    # Azure Container Apps infra (Bicep)
 │   ├── deploy.sh                     # One-command deployment script
 │   └── params.example.json           # Deployment parameters template
-├── .github/workflows/deploy.yml      # CI/CD: test -> build -> deploy
-├── nginx/nginx.conf                   # SSL, HTTP/2, rate limiting
-├── scripts/seed_db.py                 # Database seeder
+├── nginx/nginx.conf                   # SSL, HTTP/2, rate limiting (self-hosted VMs only)
+├── scripts/
+│   ├── seed_db.py                    # Database seeder
+│   ├── entrypoint.sh                 # Docker entrypoint (migrations + seed + gunicorn)
+│   └── fake_exotel_webhook.py        # CLI SOS simulator
 ├── config.py                          # Dev / Testing / Staging / Production configs
 ├── wsgi.py                            # WSGI + Celery app entry point
-├── Dockerfile                         # Multi-stage production build
-├── docker-compose.yml                 # 5-container orchestration
+├── Dockerfile                         # Multi-stage production build (Python 3.11)
+├── docker-compose.yml                 # 5-container production orchestration
+├── docker-compose.dev.yml             # 4-container dev stack
+├── Makefile                           # Dev shortcuts (requires GNU make)
 ├── requirements.txt                   # Python dependencies
-└── .env.example                       # Environment variable template
+├── .env                               # Production env template
+└── .env.dev                           # Dev env (used by docker-compose.dev.yml)
 ```
 
 ---
@@ -305,16 +448,14 @@ RAKSHA/
 - **Retry + circuit breaker** — All external services (SMS, email, push) have automatic retry with exponential backoff and circuit breaker protection
 - **Idempotency** — SOS triggers are deduplicated via Redis (with DB fallback) to prevent duplicate alerts
 - **Constant-time comparisons** — OTP and webhook signature verification use `hmac.compare_digest()`
-- **Redis-backed OTP** — 5-minute TTL, 3-attempt limit, no in-memory storage
-- **Webhook authentication** — Exotel HMAC-SHA256 signature validation (enforced in production)
+- **Redis-backed OTP** — 5-minute TTL, 3-attempt limit, no in-memory storage in production
+- **Webhook authentication** — HMAC-SHA256 signature validation on all incoming webhooks
 - **Rate limiting** — Redis-backed per-endpoint limits
 - **Strict CORS** — Production rejects if `CORS_ORIGINS` not configured
 - **User-scoped access** — Non-admin users only see their own data
 - **Abuse detection** — Velocity/pattern flags go to human review queue (never auto-disables accounts)
 
 ---
-
-
 
 <p align="center">
   <b>RAKSHA</b> — Because safety shouldn't depend on a smartphone or internet connection.

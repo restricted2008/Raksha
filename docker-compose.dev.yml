@@ -16,9 +16,15 @@ services:
     environment:
       - DATABASE_URL=postgresql://raksha:rakshadev@db:5432/raksha_db
       - REDIS_URL=redis://redis:6379/0
+      - RATELIMIT_STORAGE_URI=redis://redis:6379/0
       - RATELIMIT_STORAGE_URL=redis://redis:6379/0
       - BASE_URL=http://localhost:5000
       - FLASK_ENV=development
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+      - EXOTEL_TOKEN=${EXOTEL_TOKEN}
+      - KOOKOO_API_KEY=${KOOKOO_API_KEY}
     ports:
       - "5000:5000"
     depends_on:

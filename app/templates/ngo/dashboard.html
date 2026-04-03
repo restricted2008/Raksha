@@ -1,0 +1,157 @@
+{% extends "ngo/base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="stat-grid animate-fade-in">
+    <div class="stat-card critical animate-slide-up" style="--delay: 0.1s">
+        <div class="stat-icon critical"><i class="fas fa-inbox"></i></div>
+        <div class="stat-value" id="availableCases">--</div>
+        <div class="stat-label">Available Cases</div>
+    </div>
+    <div class="stat-card info animate-slide-up" style="--delay: 0.2s">
+        <div class="stat-icon info"><i class="fas fa-hands-helping"></i></div>
+        <div class="stat-value" id="activeCases">--</div>
+        <div class="stat-label">Active Interventions</div>
+    </div>
+    <div class="stat-card warning animate-slide-up" style="--delay: 0.3s">
+        <div class="stat-icon warning"><i class="fas fa-clock"></i></div>
+        <div class="stat-value" id="pendingCases">--</div>
+        <div class="stat-label">Pending Review</div>
+    </div>
+    <div class="stat-card success animate-slide-up" style="--delay: 0.4s">
+        <div class="stat-icon success"><i class="fas fa-check-circle"></i></div>
+        <div class="stat-value" id="completedMonth">--</div>
+        <div class="stat-label">Completed This Month</div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
+    <div class="card animate-fade-in" style="--delay: 0.3s">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fas fa-hands-helping" style="color: var(--ngo-accent); margin-right: 8px;"></i>My Active Cases</h3>
+            <a href="{{ url_for('ngo_portal.ngo_interventions') }}" class="btn btn-ghost">View All <i class="fas fa-arrow-right"></i></a>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Case ID</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Started</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="activeCasesTable">
+                    <tr><td colspan="5" style="text-align: center; padding: 40px;"><div class="loading-spinner" style="margin: 0 auto;"></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        <div class="card animate-fade-in" style="--delay: 0.4s">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-bolt" style="color: var(--ngo-accent); margin-right: 8px;"></i>Quick Actions</h3>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                <a href="{{ url_for('ngo_portal.ngo_available_cases') }}" class="btn btn-danger" style="justify-content: center;"><i class="fas fa-inbox"></i> View Available Cases</a>
+                <a href="{{ url_for('ngo_portal.ngo_interventions') }}" class="btn btn-primary" style="justify-content: center;"><i class="fas fa-hands-helping"></i> My Interventions</a>
+                <a href="{{ url_for('ngo_portal.ngo_team') }}" class="btn btn-ghost" style="justify-content: center;"><i class="fas fa-users"></i> Manage Team</a>
+            </div>
+        </div>
+        
+        <div class="card animate-fade-in" style="--delay: 0.5s">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-chart-pie" style="color: var(--info); margin-right: 8px;"></i>Services Provided</h3>
+            </div>
+            <div id="servicesChart" style="color: var(--text-secondary); font-size: 14px;">
+                <p>Loading services data...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function loadDashboard() {
+    try {
+        const data = await apiRequest('/dashboard/stats');
+        if (data && data.success) {
+            const s = data.stats;
+            document.getElementById('availableCases').textContent = s.available_incidents || 0;
+            document.getElementById('activeCases').textContent = s.active_cases || 0;
+            document.getElementById('pendingCases').textContent = s.pending_cases || 0;
+            document.getElementById('completedMonth').textContent = s.completed_this_month || 0;
+            
+            if (s.services && s.services.length) {
+                document.getElementById('servicesChart').innerHTML = s.services.map(svc => 
+                    `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><i class="fas fa-check" style="color:var(--ngo-accent);"></i> ${svc}</div>`
+                ).join('');
+            } else {
+                document.getElementById('servicesChart').innerHTML = '<p style="color:var(--text-muted);">No services configured</p>';
+            }
+        }
+    } catch (err) {
+        console.error('Failed to load dashboard:', err);
+    }
+}
+
+async function loadActiveCases() {
+    try {
+        const data = await apiRequest('/interventions?status=in_progress&per_page=5');
+        if (data && data.success) {
+            const tbody = document.getElementById('activeCasesTable');
+            if (!data.interventions || data.interventions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text-muted);"><i class="fas fa-inbox" style="font-size:32px;margin-bottom:12px;"></i><p>No active cases</p></td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.interventions.map(i => `
+                <tr>
+                    <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ngo-accent);">${(i.incident_id || i.id).slice(0,8)}</td>
+                    <td><span class="badge badge-info">${i.intervention_type || 'general'}</span></td>
+                    <td><span class="badge badge-pending">${i.status}</span></td>
+                    <td style="font-size:12px;color:var(--text-secondary);">${formatDate(i.accepted_at || i.created_at)}</td>
+                    <td><a href="{{ url_for('ngo_portal.ngo_interventions') }}?id=${i.id}" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;">View</a></td>
+                </tr>
+            `).join('');
+        }
+    } catch (err) {
+        console.error('Failed to load cases:', err);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Allow demo mode - don't redirect if no token, just load with demo data
+    const isDemo = !getToken();
+    
+    if (isDemo) {
+        // Set demo data for display
+        document.getElementById('userName').textContent = 'Demo User';
+        document.getElementById('userRole').textContent = 'Demo Mode';
+        document.getElementById('userInitial').textContent = 'D';
+        document.getElementById('orgName').textContent = 'Demo NGO';
+        document.getElementById('orgServices').textContent = 'All Services';
+        
+        // Load demo stats
+        document.getElementById('availableCases').textContent = '5';
+        document.getElementById('activeCases').textContent = '3';
+        document.getElementById('pendingCases').textContent = '2';
+        document.getElementById('completedMonth').textContent = '12';
+        document.getElementById('servicesChart').innerHTML = `
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><i class="fas fa-check" style="color:var(--ngo-accent);"></i> Emergency Response</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><i class="fas fa-check" style="color:var(--ngo-accent);"></i> Counseling</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><i class="fas fa-check" style="color:var(--ngo-accent);"></i> Legal Aid</div>
+        `;
+        document.getElementById('activeCasesTable').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text-muted);"><i class="fas fa-flask" style="font-size:32px;margin-bottom:12px;color:var(--ngo-accent);"></i><p>Demo Mode - No live data</p></td></tr>';
+        return;
+    }
+    
+    loadDashboard();
+    loadActiveCases();
+});
+</script>
+{% endblock %}

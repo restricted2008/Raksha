@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environment": {
+      "value": "prod"
+    },
+    "location": {
+      "value": "centralindia"
+    },
+    "imageTag": {
+      "value": "latest"
+    },
+    "acrLoginServer": {
+      "value": "rakshaacr.azurecr.io"
+    },
+    "dbPassword": {
+      "value": "cY211dnZJ9zR56ie46MTwUxD"
+    },
+    "redisUrl": {
+      "value": "redis://placeholder:6379/0"
+    },
+    "secretKey": {
+      "value": "54480e9067716663bf3065bfa5d84150e963b2aa6a57e567051a1e5f339bd1e1"
+    },
+    "jwtSecretKey": {
+      "value": "82255f9d77b3e7f9adbdf00e3336dfe9e34066a20fd4bf494885a0825ab5be3d"
+    },
+    "encryptionKey": {
+      "value": "pY5B+GPn/FHAMkdHqYKlBsjOy4QW9eZpQGfsvJ676Tg="
+    },
+    "twilioAccountSid": {
+      "value": ""
+    },
+    "twilioPhoneNumber": {
+      "value": ""
+    },
+    "twilioAuthToken": {
+      "value": "placeholder-configure-later"
+    },
+    "exotelToken": {
+      "value": "placeholder-configure-later"
+    },
+    "kookooApiKey": {
+      "value": "placeholder-configure-later"
+    },
+    "acrPassword": {
+      "value": "3h1pA22EfvTODRwDmCwU9lOeSzaH90Ea0APXucCAmwQ7zchU8qqbJQQJ99CDACGhslBEqg7NAAACAZCRE8QE"
+    },
+    "acrUsername": {
+      "value": "rakshaacr"
+    }
+  }
+}

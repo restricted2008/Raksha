@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from ..extensions import db, limiter
 from ..models import User
+from ..models.permissions import UserRole, Role
 from ..utils.validators import validate_phone, validate_aadhaar_format, sanitize_input
 from ..utils.crypto import hash_aadhaar
 
@@ -44,6 +45,10 @@ def register_user():
 
     user = User(name=name, phone=phone, aadhaar_hash=aadhaar_hash)
     db.session.add(user)
+    db.session.flush()
+
+    # Baseline role so permission-protected endpoints work after verification.
+    db.session.add(UserRole(user_id=user.id, role=Role.USER, is_active=True, is_verified=True))
     db.session.commit()
 
     logger.info(f"New user registered: {phone[-4:].rjust(len(phone), '*')}")
@@ -111,6 +116,11 @@ def verify_phone():
         return jsonify({'error': 'Invalid or expired OTP'}), 401
 
     user.is_verified = True
+    existing_role = UserRole.query.filter_by(
+        user_id=user.id, role=Role.USER, is_active=True
+    ).first()
+    if not existing_role:
+        db.session.add(UserRole(user_id=user.id, role=Role.USER, is_active=True, is_verified=True))
     db.session.commit()
     access_token = create_access_token(identity=str(user.id))
     return jsonify({'access_token': access_token, 'user': user.to_dict()}), 200

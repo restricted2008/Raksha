@@ -74,7 +74,7 @@ webhook:
 
 ## Verify blockchain integrity
 blockchain:
-	@curl -s http://localhost:5000/api/blockchain/verify | python3 -m json.tool
+	@curl -s http://localhost:5000/api/blockchain/chain/verify | python3 -m json.tool
 
 ## Open psql shell
 psql:

@@ -11,6 +11,14 @@ from .permissions import (
     Role, Permission, UserRole, PermissionLog,
     ROLE_PERMISSIONS
 )
+from .gov_user import (
+    GovUser, GovDepartment, GovRank,
+    GovCaseAssignment, GovActionLog
+)
+from .ngo_user import (
+    NgoOrganization, NgoUser, NgoUserRole, NgoServiceType,
+    NgoIntervention, NgoActionLog
+)
 
 __all__ = [
     'User', 'EmergencyContact', 'Incident', 'IncidentStatus', 'TriggerType',
@@ -19,4 +27,7 @@ __all__ = [
     'EvidenceBlock', 'BlockchainAuditLog', 'BlockStatus',
     'Volunteer', 'VolunteerStatus', 'VolunteerResponse',
     'Role', 'Permission', 'UserRole', 'PermissionLog', 'ROLE_PERMISSIONS',
+    'GovUser', 'GovDepartment', 'GovRank', 'GovCaseAssignment', 'GovActionLog',
+    'NgoOrganization', 'NgoUser', 'NgoUserRole', 'NgoServiceType',
+    'NgoIntervention', 'NgoActionLog',
 ]

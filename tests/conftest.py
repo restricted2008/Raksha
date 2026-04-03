@@ -1,4 +1,5 @@
 import pytest
+import uuid
 from app import create_app
 from app.extensions import db as _db
 
@@ -38,7 +39,8 @@ def sample_user(app, db):
     from app.models import User
     from app.models.permissions import UserRole, Role
     with app.app_context():
-        user = User(name='Test User', phone='9876543210', is_verified=True)
+        unique_phone = f"9{uuid.uuid4().int % 10**9:09d}"
+        user = User(name='Test User', phone=unique_phone, is_verified=True)
         db.session.add(user)
         db.session.flush()  # get user.id before committing
         user_role = UserRole(user_id=user.id, role=Role.USER, is_active=True, is_verified=True)

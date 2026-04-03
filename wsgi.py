@@ -8,10 +8,18 @@ try:
     from celery import Celery
 
     def make_celery(flask_app):
+        redis_url = flask_app.config.get('REDIS_URL', 'redis://localhost:6379/0')
+        # Redis Cloud (rediss://) requires SSL transport options for Celery
+        broker_transport_options = {}
+        result_backend_transport_options = {}
+        if redis_url.startswith('rediss://'):
+            broker_transport_options = {'ssl_cert_reqs': 'none'}
+            result_backend_transport_options = {'ssl_cert_reqs': 'none'}
+
         celery = Celery(
             flask_app.import_name,
-            broker=flask_app.config.get('REDIS_URL', 'redis://localhost:6379/0'),
-            backend=flask_app.config.get('REDIS_URL', 'redis://localhost:6379/0'),
+            broker=redis_url,
+            backend=redis_url,
         )
         celery.conf.update(
             task_serializer='json',
@@ -22,6 +30,9 @@ try:
             task_track_started=True,
             task_acks_late=True,
             worker_prefetch_multiplier=1,
+            result_expires=3600,
+            broker_transport_options=broker_transport_options,
+            result_backend_transport_options=result_backend_transport_options,
             # Periodic tasks
             beat_schedule={
                 'verify-blockchain-every-hour': {

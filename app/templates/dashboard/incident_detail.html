@@ -107,8 +107,8 @@
     <button class="btn btn-sm text-white" id="btn-flag" style="background:#f97316;border:none;">
       ⚠️ Flag Abuse
     </button>
-    <button class="btn btn-outline-info btn-sm" id="btn-fir">
-      📄 Generate FIR
+    <button class="btn btn-outline-info btn-sm" id="btn-evidence">
+      ⛓️ Generate Blockchain Evidence
     </button>
   </div>
 </div>
@@ -469,30 +469,30 @@
   document.getElementById('btn-reviewing').addEventListener('click', () => setStatusAction('reviewing'));
   document.getElementById('btn-flag').addEventListener('click', () => setStatusAction('flagged'));
 
-  document.getElementById('btn-fir').addEventListener('click', () => {
+  document.getElementById('btn-evidence').addEventListener('click', () => {
     if (!incidentId || incidentId === 'incident_detail') return;
     const token = localStorage.getItem('raksha_token') || '';
     // Fetch with Authorization header to avoid token in URL
-    fetch(`/api/incidents/${incidentId}/fir`, {
+    fetch(`/api/blockchain-evidence/document/${incidentId}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => {
-        if (!res.ok) throw new Error(`FIR generation failed (${res.status})`);
+        if (!res.ok) throw new Error(`Blockchain evidence generation failed (${res.status})`);
         return res.blob();
       })
       .then((blob) => {
         const url = URL.createObjectURL(blob);
         const a   = document.createElement('a');
         a.href     = url;
-        a.download = `FIR-${incidentId}.pdf`;
+        a.download = `Blockchain-Evidence-${incidentId}.pdf`;
         a.target   = '_blank';
         document.body.appendChild(a);
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
       })
-      .catch((err) => console.error('FIR download error:', err));
+      .catch((err) => console.error('Blockchain evidence download error:', err));
   });
 
   /* =========================================================

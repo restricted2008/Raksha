@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOS Demo | RAKSHA</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #0a0a0a;
+            --bg-surface: #111111;
+            --bg-elevated: #1a1a1a;
+            --border-subtle: #2a2a2a;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --text-muted: #666666;
+            --accent-red: #ef4444;
+            --accent-red-glow: rgba(239, 68, 68, 0.5);
+            --accent-green: #22c55e;
+            --accent-amber: #f59e0b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 40px;
+        }
+        .back-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+        }
+        .logo-text {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--accent-red);
+        }
+        
+        /* Phone Simulator */
+        .phone-frame {
+            background: var(--bg-surface);
+            border: 2px solid var(--border-subtle);
+            border-radius: 40px;
+            padding: 20px;
+            max-width: 360px;
+            margin: 0 auto 40px;
+        }
+        .phone-screen {
+            background: var(--bg-elevated);
+            border-radius: 24px;
+            padding: 24px;
+            min-height: 500px;
+        }
+        .phone-header {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        .phone-header h2 {
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+        .phone-header p {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        
+        /* Keypad */
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        .key {
+            aspect-ratio: 1;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .key:hover {
+            background: var(--bg-elevated);
+            border-color: var(--accent-red);
+        }
+        .key:active {
+            transform: scale(0.95);
+        }
+        .key-letters {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+        .key-action {
+            background: var(--accent-red);
+            border-color: var(--accent-red);
+            color: white;
+        }
+        .key-action:hover {
+            background: #dc2626;
+        }
+        .key-clear {
+            background: var(--bg-elevated);
+        }
+        
+        /* Display */
+        .display {
+            background: var(--bg-base);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 24px;
+            text-align: center;
+        }
+        .display-number {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 32px;
+            font-weight: 600;
+            letter-spacing: 4px;
+            min-height: 40px;
+        }
+        .display-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+        
+        /* SOS Button */
+        .sos-button {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--accent-red), #dc2626);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+        .sos-button:hover {
+            box-shadow: 0 0 40px var(--accent-red-glow);
+        }
+        .sos-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .sos-button.calling {
+            animation: pulse-btn 1s infinite;
+        }
+        @keyframes pulse-btn {
+            0%, 100% { box-shadow: 0 0 0 0 var(--accent-red-glow); }
+            50% { box-shadow: 0 0 30px 10px var(--accent-red-glow); }
+        }
+        
+        /* Result Panel */
+        .result-panel {
+            display: none;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 24px;
+            margin-top: 24px;
+        }
+        .result-panel.show { display: block; }
+        .result-panel.success {
+            border-color: var(--accent-green);
+        }
+        .result-panel.error {
+            border-color: var(--accent-red);
+        }
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .result-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+        .result-icon.success {
+            background: rgba(34, 197, 94, 0.2);
+            color: var(--accent-green);
+        }
+        .result-icon.error {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--accent-red);
+        }
+        .result-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .result-message {
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+        .result-details {
+            background: var(--bg-elevated);
+            border-radius: 8px;
+            padding: 16px;
+            font-size: 13px;
+        }
+        .result-details p {
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .result-details p span:first-child {
+            color: var(--text-muted);
+        }
+        .result-details p span:last-child {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-primary);
+        }
+        .next-steps {
+            margin-top: 16px;
+        }
+        .next-steps h4 {
+            font-size: 14px;
+            color: var(--accent-green);
+            margin-bottom: 8px;
+        }
+        .next-steps ul {
+            list-style: none;
+        }
+        .next-steps li {
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .next-steps li i {
+            color: var(--accent-green);
+        }
+        .btn-track {
+            width: 100%;
+            margin-top: 16px;
+            padding: 12px;
+            background: var(--accent-green);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-reset {
+            width: 100%;
+            margin-top: 12px;
+            padding: 12px;
+            background: transparent;
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        /* Instructions */
+        .instructions {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 24px;
+            margin-top: 24px;
+        }
+        .instructions h3 {
+            font-size: 16px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .instructions h3 i {
+            color: var(--accent-amber);
+        }
+        .instruction-item {
+            display: flex;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .instruction-item:last-child {
+            border-bottom: none;
+        }
+        .instruction-code {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--accent-red);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .instruction-code.invalid {
+            background: var(--text-muted);
+        }
+        .instruction-text {
+            flex: 1;
+        }
+        .instruction-text strong {
+            display: block;
+            margin-bottom: 4px;
+        }
+        .instruction-text span {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <a href="/consumer/" class="back-link"><i class="fas fa-arrow-left"></i> Back</a>
+            <div class="logo">
+                <div class="logo-icon"><i class="fas fa-shield-halved"></i></div>
+                <span class="logo-text">RAKSHA</span>
+            </div>
+        </div>
+        
+        <!-- Phone Simulator -->
+        <div class="phone-frame">
+            <div class="phone-screen">
+                <div class="phone-header">
+                    <h2><i class="fas fa-phone"></i> SOS Simulator</h2>
+                    <p>Enter code to trigger emergency alert</p>
+                </div>
+                
+                <div class="display">
+                    <div class="display-number" id="display">_</div>
+                    <div class="display-hint">Enter 000 for SOS</div>
+                </div>
+                
+                <div class="keypad">
+                    <button class="key" onclick="pressKey('1')">1</button>
+                    <button class="key" onclick="pressKey('2')">2<span class="key-letters">ABC</span></button>
+                    <button class="key" onclick="pressKey('3')">3<span class="key-letters">DEF</span></button>
+                    <button class="key" onclick="pressKey('4')">4<span class="key-letters">GHI</span></button>
+                    <button class="key" onclick="pressKey('5')">5<span class="key-letters">JKL</span></button>
+                    <button class="key" onclick="pressKey('6')">6<span class="key-letters">MNO</span></button>
+                    <button class="key" onclick="pressKey('7')">7<span class="key-letters">PQRS</span></button>
+                    <button class="key" onclick="pressKey('8')">8<span class="key-letters">TUV</span></button>
+                    <button class="key" onclick="pressKey('9')">9<span class="key-letters">WXYZ</span></button>
+                    <button class="key key-clear" onclick="clearDisplay()"><i class="fas fa-delete-left"></i></button>
+                    <button class="key" onclick="pressKey('0')">0</button>
+                    <button class="key key-action" onclick="triggerSOS()"><i class="fas fa-phone"></i></button>
+                </div>
+                
+                <button class="sos-button" id="sosBtn" onclick="triggerSOS()">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span>TRIGGER SOS</span>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Result Panel -->
+        <div class="result-panel" id="resultPanel">
+            <div class="result-header">
+                <div class="result-icon" id="resultIcon"><i class="fas fa-check"></i></div>
+                <div class="result-title" id="resultTitle">Result</div>
+            </div>
+            <div class="result-message" id="resultMessage"></div>
+            <div class="result-details" id="resultDetails"></div>
+            <div class="next-steps" id="nextSteps" style="display:none;">
+                <h4><i class="fas fa-check-circle"></i> What happens next:</h4>
+                <ul id="nextStepsList"></ul>
+            </div>
+            <button class="btn-track" id="btnTrack" style="display:none;" onclick="trackIncident()">
+                <i class="fas fa-map-marker-alt"></i> Track Incident
+            </button>
+            <button class="btn-reset" onclick="resetDemo()">
+                <i class="fas fa-redo"></i> Try Again
+            </button>
+        </div>
+        
+        <!-- Instructions -->
+        <div class="instructions">
+            <h3><i class="fas fa-info-circle"></i> How to Use</h3>
+            <div class="instruction-item">
+                <div class="instruction-code">000</div>
+                <div class="instruction-text">
+                    <strong>Valid SOS Code</strong>
+                    <span>Triggers emergency alert and notifies contacts</span>
+                </div>
+            </div>
+            <div class="instruction-item">
+                <div class="instruction-code invalid">Any Other</div>
+                <div class="instruction-text">
+                    <strong>Invalid Code</strong>
+                    <span>Will show error - only 000 triggers SOS</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let currentCode = '';
+        let currentIncidentId = null;
+        
+        function pressKey(key) {
+            if (currentCode.length < 10) {
+                currentCode += key;
+                updateDisplay();
+            }
+        }
+        
+        function clearDisplay() {
+            if (currentCode.length > 0) {
+                currentCode = currentCode.slice(0, -1);
+                updateDisplay();
+            }
+        }
+        
+        function updateDisplay() {
+            document.getElementById('display').textContent = currentCode || '_';
+        }
+        
+        async function triggerSOS() {
+            if (!currentCode) {
+                alert('Please enter a code first');
+                return;
+            }
+            
+            const btn = document.getElementById('sosBtn');
+            btn.disabled = true;
+            btn.classList.add('calling');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Calling...</span>';
+            
+            // Simulate phone input
+            const demoPhone = '+919876543210';
+            
+            try {
+                const res = await fetch('/consumer/api/simulate-call', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        phone: demoPhone,
+                        code: currentCode
+                    })
+                });
+                
+                const data = await res.json();
+                showResult(data, res.ok);
+                
+            } catch (err) {
+                showResult({ error: 'Connection failed', message: 'Please try again' }, false);
+            }
+            
+            btn.disabled = false;
+            btn.classList.remove('calling');
+            btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> <span>TRIGGER SOS</span>';
+        }
+        
+        function showResult(data, success) {
+            const panel = document.getElementById('resultPanel');
+            const icon = document.getElementById('resultIcon');
+            const title = document.getElementById('resultTitle');
+            const message = document.getElementById('resultMessage');
+            const details = document.getElementById('resultDetails');
+            const nextSteps = document.getElementById('nextSteps');
+            const nextList = document.getElementById('nextStepsList');
+            const btnTrack = document.getElementById('btnTrack');
+            
+            panel.classList.remove('success', 'error');
+            
+            if (success && data.success) {
+                panel.classList.add('success');
+                icon.className = 'result-icon success';
+                icon.innerHTML = '<i class="fas fa-check"></i>';
+                title.textContent = '🚨 SOS Triggered!';
+                message.textContent = data.message;
+                
+                currentIncidentId = data.incident.id;
+                
+                details.innerHTML = `
+                    <p><span>Incident ID:</span> <span>${data.incident.id.slice(0,8)}...</span></p>
+                    <p><span>Phone:</span> <span>${data.incident.phone}</span></p>
+                    <p><span>Status:</span> <span style="color: var(--accent-red);">ACTIVE</span></p>
+                    <p><span>Location:</span> <span>${data.incident.location.address}</span></p>
+                    <p><span>Coordinates:</span> <span>${data.incident.location.latitude.toFixed(4)}, ${data.incident.location.longitude.toFixed(4)}</span></p>
+                `;
+                
+                if (data.next_steps) {
+                    nextSteps.style.display = 'block';
+                    nextList.innerHTML = data.next_steps.map(s => 
+                        `<li><i class="fas fa-check"></i> ${s}</li>`
+                    ).join('');
+                }
+                
+                btnTrack.style.display = 'block';
+                
+            } else {
+                panel.classList.add('error');
+                icon.className = 'result-icon error';
+                icon.innerHTML = '<i class="fas fa-times"></i>';
+                title.textContent = 'Invalid Code';
+                message.textContent = data.message || data.error;
+                
+                details.innerHTML = `
+                    <p><span>Code Entered:</span> <span>${currentCode}</span></p>
+                    <p><span>Expected:</span> <span style="color: var(--accent-green);">000</span></p>
+                    ${data.hint ? `<p style="margin-top: 12px; color: var(--accent-amber);">${data.hint}</p>` : ''}
+                `;
+                
+                nextSteps.style.display = 'none';
+                btnTrack.style.display = 'none';
+            }
+            
+            panel.classList.add('show');
+            panel.scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        function trackIncident() {
+            if (currentIncidentId) {
+                window.location.href = `/consumer/track/${currentIncidentId}`;
+            }
+        }
+        
+        function resetDemo() {
+            currentCode = '';
+            currentIncidentId = null;
+            updateDisplay();
+            document.getElementById('resultPanel').classList.remove('show');
+        }
+    </script>
+</body>
+</html>

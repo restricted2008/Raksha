@@ -27,9 +27,22 @@ def _get_otp_key(phone: str) -> str:
     return f"{OTP_REDIS_PREFIX}{phone}"
 
 
+def _is_production_env() -> bool:
+    """Return True only for strict production deployments."""
+    return str(current_app.config.get('FLASK_ENV', '')).lower() == 'production'
+
+
 def generate_and_send_otp(phone: str) -> dict:
     """Generate a 6-digit OTP and send it via SMS. Uses Redis with in-memory fallback."""
     otp = ''.join([str(secrets.randbelow(10)) for _ in range(6)])
+
+    # Dev/staging convenience: allow fixed OTP for Postman demos and local testing.
+    fixed_otp = str(current_app.config.get('DEV_FIXED_OTP', '')).strip()
+    if fixed_otp and not _is_production_env():
+        if fixed_otp.isdigit() and len(fixed_otp) == 6:
+            otp = fixed_otp
+        else:
+            logger.warning("DEV_FIXED_OTP ignored: must be exactly 6 digits")
 
     r = _get_redis()
     if r:
@@ -133,6 +146,15 @@ def send_sms(phone: str, message: str) -> dict:
     Send SMS via MSG91 with Textlocal fallback.
     Both providers have retry + circuit breaker protection.
     """
+    # Dev/staging mock when no providers configured
+    msg91_key = str(current_app.config.get('MSG91_API_KEY', '')).strip()
+    textlocal_key = str(current_app.config.get('TEXTLOCAL_API_KEY', '')).strip()
+    if not msg91_key and not textlocal_key and not _is_production_env():
+        logger.info(
+            f"[DEV MOCK] SMS not configured; accepted message for {phone[-4:].rjust(len(phone), '*')}"
+        )
+        return {'success': True, 'provider': 'dev_mock'}
+
     # Try MSG91 first
     try:
         result = _send_via_msg91(phone, message)
@@ -228,7 +250,13 @@ def _send_via_textlocal(phone: str, message: str) -> dict:
 
 def _normalize_phone(phone: str) -> str:
     """Normalize Indian phone number to 91XXXXXXXXXX format."""
-    normalized = phone.lstrip('+').lstrip('0')
+    normalized = phone.strip()
+    # Strip leading + and 0s
+    if normalized.startswith('+'):
+        normalized = normalized[1:]
+    while normalized.startswith('0'):
+        normalized = normalized[1:]
+    # Add country code if missing (10-digit Indian number)
     if not normalized.startswith('91'):
-        normalized = '91' + normalized.lstrip('91').lstrip('0')
+        normalized = '91' + normalized
     return normalized
